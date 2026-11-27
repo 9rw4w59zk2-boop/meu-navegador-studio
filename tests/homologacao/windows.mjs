@@ -44,8 +44,9 @@ await new Promise((resolve, reject) => {
 let app;
 let page;
 let id;
-const settings = { name: 'Perfil sintético editado', group: 'Homologação', home: 'https://example.test/', tags: 'fixture' };
+const settings = { name: 'Perfil sintético editado', group: 'Homologação', home: '', tags: 'fixture' };
 const endpoint = { scheme: 'http', host: '127.0.0.1', port: 18080 };
+const cookieUrl = 'https://example.test/';
 const studio = (method, ...args) => page.evaluate(([name, values]) => window.desktop.studio[name](...values), [method, args]);
 const profiles = (method, ...args) => page.evaluate(([name, values]) => window.desktop.profiles[name](...values), [method, args]);
 async function launch() {
@@ -84,6 +85,38 @@ try {
     for (const [key, value] of Object.entries(settings)) assert.equal(result[key], value);
     await page.getByText(settings.name, { exact: true }).first().waitFor();
     return { id, settings };
+  });
+  await check('catálogo sintético: cookie, sessão e proxy', async () => {
+    await profiles('openNormal', id);
+    const guest = await waitFor(() => app.windows().find(win => win.url().startsWith('app://inicio/')), Boolean);
+    await guest.evaluate(() => localStorage.setItem('homologacao-session', 'fixture'));
+    await app.evaluate(async ({ session }, { id, url }) => {
+      const cookies = session.fromPartition('persist:perfil-' + id).cookies;
+      await cookies.set({ url, name: 'fixture-persistent', value: 'before-update',
+        expirationDate: Math.floor(Date.now() / 1000) + 86400, secure: true });
+      await cookies.flushStore();
+    }, { id, url: cookieUrl });
+    await profiles('close', id);
+    assert.equal(await profiles('setProxy', id, endpoint, 'none'), true);
+    const saved = (await profiles('list')).find(row => row.id === id);
+    assert.deepEqual({ scheme: saved.proxy.scheme, host: saved.proxy.host, port: saved.proxy.port }, endpoint);
+    return saved.proxy;
+  });
+  await check('Chromium 159 verificado e aberto', async () => {
+    const engine = (action, input) => page.evaluate(([action, input]) =>
+      window.desktop.compatibilityEngine(action, input, 'chrome-testing-159.0.8154.33'), [action, input]);
+    const installed = await engine('install');
+    assert.equal(installed.version, '159.0.8154.33');
+    assert.equal(installed.installed, true);
+    const created = await engine('create', { name: 'Chromium 159 sintético', home: '' });
+    const profile = created.profiles.find(row => row.name === 'Chromium 159 sintético');
+    try {
+      const opened = await engine('open', profile.id);
+      assert.equal(opened.profiles.find(row => row.id === profile.id).open, true);
+    } finally {
+      await engine('close', profile.id);
+    }
+    return installed.version;
   });
   await check('navegação da interface', async () => {
     const sections = ['Hardware', 'Criação', 'Galeria', 'OBS', 'Prompts', 'Lives VPS', 'Computadores', 'Testes locais', 'Atualizações', 'Configurações'];
@@ -183,6 +216,20 @@ try {
     const result = (await profiles('list')).find(item => item.id === id);
     for (const [key, value] of Object.entries(settings)) assert.equal(result[key], value);
     return { id, settings };
+  });
+  await check('cookie persistente, sessão local e proxy após atualização', async () => {
+    assert.equal(results['perfil e configurações após atualização'].status, 'ok');
+    const result = (await profiles('list')).find(item => item.id === id);
+    assert.deepEqual({ scheme: result.proxy.scheme, host: result.proxy.host, port: result.proxy.port }, endpoint);
+    const cookies = await app.evaluate(({ session }, { id, url }) =>
+      session.fromPartition('persist:perfil-' + id).cookies.get({ url, name: 'fixture-persistent' }),
+      { id, url: cookieUrl });
+    assert.equal(cookies[0]?.value, 'before-update');
+    await profiles('openNormal', id);
+    const guest = await waitFor(() => app.windows().find(win => win.url().startsWith('app://inicio/')), Boolean);
+    assert.equal(await guest.evaluate(() => localStorage.getItem('homologacao-session')), 'fixture');
+    await profiles('close', id);
+    return 'Cookie persistente, armazenamento de origem e configuração do proxy sintético preservados.';
   });
 } finally {
   appFixture.close();
