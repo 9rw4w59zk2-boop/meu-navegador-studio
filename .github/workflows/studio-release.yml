@@ -1,0 +1,58 @@
+name: Studio Windows
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar release após validação local (somente versão inédita)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tests/studio-*.test.mjs
+      - run: npx electron-builder --win nsis --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-windows
+          path: |
+            release/studio/*.exe
+            release/studio/*.blockmap
+            release/studio/latest.yml
+          if-no-files-found: error
+  release:
+    if: ${{ inputs.publicar }}
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-windows
+          path: pacote
+      - name: Publicar versão inédita
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versão inválida.' }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Release já existe; aumente a versão.' }
+          $installer = "pacote/Meu-Navegador-Studio-Setup-$version.exe"
+          $blockmap = "$installer.blockmap"
+          foreach ($file in @($installer,$blockmap,'pacote/latest.yml')) { if (-not (Test-Path $file)) { throw "Artefato ausente: $file" } }
+          gh release create $tag $installer $blockmap pacote/latest.yml --target $env:GITHUB_SHA --title "Meu Navegador Studio $version" --generate-notes --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Publicação falhou.' }
