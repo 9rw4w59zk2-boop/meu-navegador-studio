@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
 import { _electron as electron } from 'playwright-core';
@@ -65,11 +65,16 @@ async function waitFor(read, accepts, seconds = 35) {
   } while (Date.now() < end);
   throw Error('Condição não atingida: ' + JSON.stringify(value));
 }
-function runningStudio() {
+async function runningStudio() {
   const output = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-    "Get-Process -Name 'Meu Navegador Studio' -ErrorAction Ignore | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, Path, @{Name='Version';Expression={$_.FileVersionInfo.ProductVersion}} | ConvertTo-Json -Compress; exit 0"
+    "Get-Process -Name 'Meu Navegador Studio' -ErrorAction Ignore | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, Path | ConvertTo-Json -Compress; exit 0"
   ], { encoding: 'utf8', timeout: 10_000 }).trim();
-  return output ? [JSON.parse(output)].flat() : [];
+  const processes = output ? [JSON.parse(output)].flat() : [];
+  return Promise.all(processes.filter(({ Path }) => Path).map(async process => {
+    const packageFile = join(dirname(process.Path), 'resources', 'app', 'package.json');
+    const { version } = await readFile(packageFile, 'utf8').then(JSON.parse, () => ({}));
+    return { ...process, Version: version };
+  }));
 }
 try {
   await check('instalação de controle', async () => {
@@ -196,7 +201,7 @@ try {
   });
   await check('perfil e configurações após atualização', async () => {
     assert.equal(results['instalação e reabertura automática'].status, 'ok');
-    for (const { Id } of runningStudio()) {
+    for (const { Id } of await runningStudio()) {
       execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${Id}).CloseMainWindow()`]);
     }
     await waitFor(runningStudio, value => value.length === 0);
