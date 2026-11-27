@@ -32,7 +32,9 @@ export function registerUpdater(trusted:(event:IpcMainInvokeEvent)=>BrowserWindo
     if(choice.response!==1)return {...state};
     const finalBlock=block();if(finalBlock){set({message:finalBlock});return {...state};}
     if(!await flush()){set({message:'Não foi possível encerrar todos os perfis. A atualização não foi iniciada.'});return {...state};}
-    set({status:'installing',message:undefined});setImmediate(()=>{try{autoUpdater.quitAndInstall(false,true);}catch{fail();}});
+    set({status:'installing',message:undefined});
+    // The user already confirmed the update. Assisted NSIS otherwise waits on its Finish page.
+    setImmediate(()=>{try{autoUpdater.quitAndInstall(true,true);}catch{fail();}});
   }catch{fail();}finally{operating=false;}return {...state};});
   if(configured){const first=setTimeout(()=>void check(),8000);const interval=setInterval(()=>void check(),6*60*60*1000);app.once('will-quit',()=>{clearTimeout(first);clearInterval(interval);});}
 }
