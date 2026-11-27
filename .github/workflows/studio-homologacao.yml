@@ -1,0 +1,37 @@
+name: Homologação Studio Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [homologacao/studio-0.3.0]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm test
+      - name: Instalar versão de controle no runner descartável
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          npm version 0.2.99 --no-git-tag-version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npx electron-builder --win nsis --x64 --publish never
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:STUDIO_INSTALL = Join-Path $env:RUNNER_TEMP 'StudioHomologacao'
+          $installer = Start-Process -FilePath 'release/studio/Meu-Navegador-Studio-Setup-0.2.99.exe' -ArgumentList "/S /D=$env:STUDIO_INSTALL" -Wait -PassThru
+          if ($installer.ExitCode) { exit $installer.ExitCode }
+          "STUDIO_INSTALL=$env:STUDIO_INSTALL" >> $env:GITHUB_ENV
+      - name: Exercitar aplicativo instalado e atualização oficial
+        run: node tests/homologacao/windows.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidencia-homologacao
+          path: test-results/homologacao
