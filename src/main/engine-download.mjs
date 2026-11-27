@@ -1,5 +1,5 @@
 // Downloads an explicitly chosen HTTPS package, checks its independently obtained SHA-256,
-// and saves it to a new file. No extraction, installation, redirects or execution.
+// and saves it to a new file. Only catalog downloads can use the GitHub asset redirect.
 import {createHash, randomUUID} from 'node:crypto';
 import {open, link, unlink, lstat, realpath} from 'node:fs/promises';
 import {resolve, dirname, basename, join} from 'node:path';
@@ -57,6 +57,26 @@ async function requestPublic(url,{signal,offset=0}){
     req.on('error',reject);req.end();
   });
 }
+const studioEngineReleasePath = /^\/9rw4w59zk2-boop\/meu-navegador-studio\/releases\/download\/motores-chromium\/privacy(?:159|160)-[\d.]+-[a-f0-9]{16}\.zip$/;
+
+async function requestCatalogPackage(url, request, options) {
+  const response = await request(url, options);
+  if (response.status !== 302 || url.hostname !== 'github.com' || !studioEngineReleasePath.test(url.pathname)) {
+    return response;
+  }
+
+  const location = response.headers.get('location');
+  response.close?.();
+  if (!location) throw Error('O GitHub não informou o endereço do pacote.');
+  const asset = new URL(location);
+  if (asset.origin !== 'https://release-assets.githubusercontent.com' || asset.username || asset.password ||
+      asset.hash || !asset.pathname.startsWith('/github-production-release-asset/')) {
+    throw Error('O GitHub redirecionou para um endereço de pacote inesperado.');
+  }
+
+  // The asset URL is signed. Revalidate DNS and TLS at the CDN and preserve the requested range.
+  return request(asset, options);
+}
 // Private, content-addressed transfer cache. The embedded catalog supplies both
 // the final digest and exact length. A mirror can never authorize different bytes.
 export async function resumePackage(raw,expected,output,{request=requestPublic,size,signal:external,onProgress}){
@@ -81,7 +101,7 @@ export async function resumePackage(raw,expected,output,{request=requestPublic,s
     const start=bytes;
     onProgress?.(bytes,size);
     if(bytes<size){
-      response=await request(validated.url,{redirect:'error',credentials:'omit',signal,offset:bytes});
+      response=await requestCatalogPackage(validated.url,request,{redirect:'error',credentials:'omit',signal,offset:bytes});
       if(response.headers.get('content-encoding') && response.headers.get('content-encoding')!=='identity')throw Error('Codificação de pacote inesperada.');
       if(response.status===206 && bytes>0){
         if(response.headers.get('content-range')!=='bytes '+bytes+'-'+(size-1)+'/'+size)
