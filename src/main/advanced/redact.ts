@@ -1,0 +1,1 @@
+export function redact(value:string){return String(value).replace(/([a-z][a-z0-9+.-]*:\/\/)[^\s/@]+@/gi,'$1[credencial]@').replace(/(bearer\s+)[^\s]+/gi,'$1[protegido]').replace(/((?:token|password|passwd|senha|api[_-]?key|authorization)\s*[:=]\s*)[^\s&]+/gi,'$1[protegido]').slice(0,12000);}

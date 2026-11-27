@@ -1,0 +1,111 @@
+name: Studio Windows
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: 'Publicar release após validação local (somente versão inédita)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:modules
+      - run: npx electron-builder --win nsis --x64 --publish never
+        env:
+          STUDIO_ENGINE_BASE_URL: ${{ vars.STUDIO_ENGINE_BASE_URL }}
+      - name: Instalar e abrir o Chromium 160 no Windows descartável
+        shell: pwsh
+        env:
+          STUDIO_PUBLICAR: ${{ inputs.publicar }}
+          STUDIO_ENGINE_BASE_URL: ${{ vars.STUDIO_ENGINE_BASE_URL }}
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $setup = (Resolve-Path "release/studio/Meu-Navegador-Studio-Setup-$version.exe").Path
+          $env:STUDIO_QA_LOCAL = $env:LOCALAPPDATA
+          $p = Start-Process -FilePath $setup -ArgumentList "/S","/currentuser" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Falha na instalação NSIS: $($p.ExitCode)" }
+          $link = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Meu Navegador Studio.lnk'
+          $exe = (New-Object -ComObject WScript.Shell).CreateShortcut($link).TargetPath
+          if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Executável instalado não localizado." }
+          $pinned = @(Get-Content resources/engine-packages/bundled.json -Raw | ConvertFrom-Json)
+          if ($pinned.Count -ne 1) { throw 'Esperado um único motor de navegação.' }
+          $env:STUDIO_UI_CHROMIUM = Join-Path $env:LOCALAPPDATA ("Meu Navegador Studio/managed-engines/" + $pinned[0] + "/chrome.exe")
+          npm run test:ui
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:STUDIO_QA_PUBLIC_IP = '0'
+          node tests/release-checks/advanced-batch.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/release-checks/engines.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          # The previous binary is an isolated migration fixture, never an installer asset.
+          $previous = 'privacy159-159.0.8154.33-b4bc6c1db7ebbde4'
+          $archive = Join-Path $env:RUNNER_TEMP "$previous.zip"
+          $fixture = Join-Path $env:RUNNER_TEMP 'studio-migration-source'
+          $baseUri = [Uri]($env:STUDIO_ENGINE_BASE_URL.TrimEnd('/') + '/')
+          if ($baseUri.Scheme -ne 'https' -or $baseUri.UserInfo) { throw 'Origem HTTPS de QA inválida.' }
+          Invoke-WebRequest -Uri ([Uri]::new($baseUri,"$previous.zip")) -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne 'b4bc6c1db7ebbde454b6a5aebdd30bec88f3903d85f323a74c39db6555ac5f97') { throw 'Pacote histórico de QA inválido.' }
+          Expand-Archive -LiteralPath $archive -DestinationPath $fixture
+          $env:STUDIO_QA_LEGACY_ENGINE = Join-Path $fixture 'chrome.exe'
+          node tests/release-checks/migration-160.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/release-checks/catalog-manual-windows.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ($env:STUDIO_PUBLICAR -eq 'true') {
+            node tests/release-checks/catalog-windows.mjs "$exe" --exigir-lote
+          } else {
+            node tests/release-checks/catalog-windows.mjs "$exe"
+          }
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/release-checks/socks5-windows.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/release-checks/f5-presets-windows.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Validar arquivos da atualização e fluxos no aplicativo
+        timeout-minutes: 10
+        run: node tests/release-checks/windows.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: studio-windows
+          path: |
+            release/studio/*.exe
+            release/studio/*.blockmap
+            release/studio/latest.yml
+          if-no-files-found: error
+  release:
+    if: ${{ inputs.publicar }}
+    needs: build
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: studio-windows
+          path: pacote
+      - name: Publicar versão inédita
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          $tag = "v$version"
+          if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Versão inválida.' }
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'Release já existe; aumente a versão.' }
+          $installer = "pacote/Meu-Navegador-Studio-Setup-$version.exe"
+          $blockmap = "$installer.blockmap"
+          foreach ($file in @($installer,$blockmap,'pacote/latest.yml')) { if (-not (Test-Path $file)) { throw "Artefato ausente: $file" } }
+          gh release create $tag $installer $blockmap pacote/latest.yml --target $env:GITHUB_SHA --title "Meu Navegador Studio $version" --generate-notes --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Publicação falhou.' }

@@ -1,0 +1,251 @@
+* { box-sizing: border-box }
+.profile-preview { display:grid; grid-template-columns:max-content 1fr; gap:.2rem 1rem; margin:.4rem 0; }
+.profile-preview dd { margin:0; }
+:root { font: 16px Inter, "Segoe UI", sans-serif; color: #1c302e; background: #f6f7f3; color-scheme: light }
+body { margin: 0 }
+header { height: 70px; padding: 0 clamp(24px,6vw,68px); border-bottom: 1px solid #d7dfd8; display: flex; align-items: center; gap: 12px; background: #fcfdf9 }
+.brand-mark { background: #174e47; color: #fff; border-radius: 9px; width: 32px; height: 32px; text-align: center; font: italic bold 27px/29px Georgia, serif }
+header small { margin-left: auto; font: 13px Consolas, monospace; color: #48615e }
+main { max-width: 840px; margin: 0 auto; padding: clamp(38px,8vh,80px) 38px }
+h1 { margin: 0; font: 500 clamp(40px,6vw,62px)/1.1 Georgia, serif; letter-spacing: -.045em }
+.intro p { margin: 12px 0 32px; color: #49615a }
+form { background: #fff; border: 1px solid #cad6cf; padding: 24px; border-radius: 14px }
+label, h2 { font-size: 15px; font-weight: 600 }
+.address-row { margin-top: 10px; display: flex; gap: 10px }
+input, button { font: inherit; min-height: 45px; border-radius: 7px }
+input { flex: 1; min-width: 0; padding: 0 12px; border: 1px solid #a7b7ae }
+button { background: #195448; color: white; border: 0; padding: 0 20px; cursor: pointer; font-weight: 600 }
+button span { margin-left: 8px }
+button:hover { background: #113f36 }
+button:disabled { opacity: .65; cursor: wait }
+:focus-visible { outline: 2px solid #237f70; outline-offset: 2px }
+[role=status] { font-size: 14px; margin: 12px 0 0 }
+[role=status]:empty { margin: 0 }
+.error { color: #973a26 }
+section { margin-top: 32px }
+h2 { margin: 0 0 14px }
+dl { display: grid; grid-template-columns: repeat(3,1fr); margin: 0; padding: 18px 0; border-block: 1px solid #ced8d0 }
+dl div + div { border-left: 1px solid #ced8d0; padding-left: 22px }
+dt { font-size: 13px; color: #50625b }
+dd { margin: 5px 0 0; font: 15px Consolas, monospace }
+main { max-width: 1120px; padding: 34px clamp(20px,5vw,60px) }
+.profiles { margin: 0 }
+.profile-heading, .filters, nav, footer, .row-actions { display: flex; align-items: center; gap: 10px }
+.profile-heading { justify-content: space-between; margin-bottom: 24px }
+.profile-heading h1 { font-size: clamp(34px,5vw,54px) }
+.profile-heading p, .empty p { color: #50625b; margin: 8px 0 0 }
+.filters { margin-bottom: 12px }
+select { border: 1px solid #a7b7ae; border-radius: 7px; background: white; font: inherit; padding: 10px }
+.registry { background: white; border: 1px solid #cad6cf; border-radius: 12px; overflow: hidden }
+.empty { text-align: center; padding: 40px 16px }
+.registry ul { list-style: none; padding: 0; margin: 0 }
+.registry li { display: grid; grid-template-columns: minmax(0,1fr) 75px auto; gap: 16px; align-items: center; padding: 14px 16px }
+.registry li + li { border-top: 1px solid #dde4de }
+.identity strong, .identity small { display: block; overflow-wrap: anywhere }
+.identity small, dialog small { color: #50625b }
+.state { color: #59645e; font-size: 14px }
+.active { color: #17624d; font-weight: 600 }
+.row-actions { gap: 5px }
+.row-actions button, nav button { min-height: 35px; padding: 0 10px; font-size: 14px }
+.secondary { background: #f3f6f3; color: #25433a; border: 1px solid #cbd8ce }
+.secondary:hover { background: #e6eee6 }
+.danger, [role=alert] { color: #92302a }
+button:disabled { cursor: default }
+nav, footer { justify-content: flex-end; margin-top: 16px }
+.temporary { margin-top: 24px }
+summary { cursor: pointer; font-weight: 600; padding: 8px 0 }
+dialog { padding: 0; border: 0; border-radius: 14px; width: min(440px,92vw); color: inherit }
+dialog::backdrop { background: #142e2670 }
+dialog h2 { font: 30px Georgia, serif }
+dialog label { display: grid; gap: 5px; margin-top: 15px }
+dialog small { display: block; margin-top: 8px }
+.uuid { font: 12px Consolas, monospace }
+dialog fieldset { padding: 0; margin: 0; border: 0 }
+.credentials { display: grid; gap: 8px }
+.probe { margin-top: 16px }
+.identity small.danger { color: #92302a }
+@media (max-width: 760px) {
+  .registry li { grid-template-columns: minmax(0,1fr) auto }
+  .row-actions { grid-column: 1 / -1; flex-wrap: wrap }
+}
+
+.workspace { --ink:#192f36; --muted:#536774; --line:#d5dfe2; --accent:#12665f; color:var(--ink); background:#f4f7f7; min-height:100vh; font:14px "Segoe UI",sans-serif }
+.workspace main { margin:0 0 0 214px; padding:40px clamp(18px,2.5vw,44px); max-width:1800px }
+.sidebar { position:fixed; inset:0 auto 0 0; width:214px; display:flex; flex-direction:column; padding:27px 16px; background:#133439; color:#f0fbf8 }
+.wordmark { display:flex; align-items:center; gap:10px; font-size:17px; letter-spacing:-.4px }
+.wordmark b { font:italic bold 27px Georgia; border-radius:10px; width:35px; height:35px; text-align:center; color:#153f40; background:#a6e2c5 }
+.sidebar nav { display:block; overflow:auto; margin:32px 0 14px }
+.sidebar h2 { margin:30px 10px 8px; color:#a7c5c4; font:600 12px "Segoe UI" }
+.side-link { display:flex; align-items:center; justify-content:space-between; width:100%; text-align:left; padding:9px 12px; min-height:36px; background:transparent; color:#e2f3ee; overflow-wrap:anywhere }
+.side-link:hover,.side-link.selected { background:#285456 }
+.side-link span { color:#c5e7df; font:12px Consolas; margin-left:6px }
+.side-version { margin-top:auto; color:#bbd9d5 }
+.profile-heading { margin-bottom:25px }
+.profile-heading h1 { font:600 clamp(30px,3vw,46px)/1.16 "Segoe UI",sans-serif; letter-spacing:-.045em }
+.profile-heading p { font-size:14px; color:var(--muted) }
+.profile-heading p span { padding:0 5px }
+.workspace button { min-height:34px }
+.profile-heading>button { min-height:41px; background:#17655f }
+.catalog { background:white; border:1px solid var(--line); border-radius:13px; overflow:hidden }
+.filters { padding:17px; margin:0; border-bottom:1px solid var(--line) }
+.filters input,.filters select { min-height:38px; padding:7px 11px; font-size:14px; background:#fff; border-color:var(--line) }
+.filters input { max-width:420px }
+.filters select { margin-left:auto }
+.catalog [role=status],.catalog [role=alert] { padding:8px 17px; margin:0 }
+.registry { border:0; border-radius:0; overflow:auto }
+.registry table { width:100%; border-collapse:collapse; font-size:13px; text-align:left }
+.registry thead { background:#eff4f4; color:#50676a }
+.registry th,.registry td { padding:14px 10px; vertical-align:middle; overflow-wrap:anywhere }
+.registry thead th { padding-block:10px; font-weight:600; white-space:nowrap }
+.registry th:first-child { padding-left:17px }
+.registry tbody tr+tr { border-top:1px solid #e5ebec }
+.registry tbody th { min-width:105px }
+.registry td small,.registry th small { display:block; margin-top:3px; font-size:11px; color:#596e74 }
+.registry tbody tr:hover { background:#f8fbfa }
+.badge { display:inline-flex; align-items:center; gap:5px; white-space:nowrap; border-radius:20px; padding:4px 8px; font-size:12px; background:#edf1f2; color:#425659 }
+.badge:before { content:''; width:6px; height:6px; border-radius:50%; background:currentColor }
+.badge.open { color:#176c52; background:#def2e8 }
+.badge.error { color:#9e3d32; background:#fbe6df }
+.badge.starting,.badge.closing { color:#865900; background:#fff1c9 }
+.workspace .cell,.workspace .tool { background:transparent; color:#315f61; font:inherit; min-height:30px; padding:2px; border-radius:4px }
+.workspace .cell:hover,.workspace .tool:hover { background:#e1f0ed }
+.row-actions { gap:2px }
+.workspace .row-actions>button:first-child { font-size:12px; min-height:29px; padding:2px 9px; margin-right:3px }
+.workspace .tool { min-width:25px; font:19px "Segoe UI Symbol","Segoe UI" }
+.workspace .danger { color:#99433a }
+.workspace .runtime { margin-top:26px; color:var(--muted) }
+.runtime dl { max-width:620px; padding:12px 0 }
+.runtime dd { font-size:13px }
+.temporary { margin-top:24px; color:#36565a }
+dialog { width:min(500px,94vw); max-height:90vh; box-shadow:0 18px 60px #152d3440 }
+.editor-head { padding:18px 24px 0; background:#eef5f3 }
+.editor-head strong { font-size:17px }
+.tabs { display:flex; gap:8px; margin-top:12px }
+.tabs button { padding:8px 10px; color:#30595a; background:transparent; border-radius:0 }
+.tabs button[aria-pressed=true] { border-bottom:3px solid #16665d }
+dialog form { border:0 }
+dialog h2 { font:600 20px "Segoe UI" }
+.observed { background:#eef6f2; padding:12px; margin-top:10px; border-radius:6px }
+.observed p { margin:4px 0 }
+@media(max-width:1050px){.sidebar{width:164px}.workspace main{margin-left:164px}.wordmark{font-size:14px}.registry table{min-width:830px}}
+@media(max-width:760px){.sidebar{position:static;width:100%;padding:12px}.sidebar nav{display:flex;gap:6px;margin:8px 0 0}.side-link{width:auto}.sidebar h2,.side-version{display:none}.workspace main{margin:0;padding:0 12px 18px}.profile-heading{margin-top:16px}.row-actions{flex-wrap:nowrap}}
+/* Profile editor. The catalogue keeps its existing navigation and palette. */
+.profile-editor,.credential-window {
+  color-scheme:dark; --base:#161b1e; --card:#202629; --field:#171c1f; --edge:#384044;
+  --ink:#eff3f1; --soft:#acb9b6; --accent:#a2dbbc;
+  color:var(--ink); background:var(--base); font:14px/1.45 "Segoe UI",sans-serif;
+  scrollbar-color:#4b5758 #1a2023;
+}
+.profile-editor { width:min(1010px,96vw); height:min(780px,92vh); max-height:94vh; max-width:96vw;
+  border:1px solid #424b4b; border-radius:16px; box-shadow:0 28px 100px #070a0d99; overflow:hidden; }
+.profile-editor[open] {display:flex;flex-direction:column}
+.profile-editor::backdrop {background:#0a1116bc;backdrop-filter:blur(3px)}
+.profile-editor [hidden] {display:none!important}
+.profile-editor .editor-head {background:#20272a;display:flex;align-items:center;gap:13px;padding:16px 22px;border-bottom:1px solid var(--edge)}
+.profile-editor .profile-avatar {width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:11px;
+  background:#2e403b;border:1px solid #455c51;color:#bde5cb;font-size:19px;font-weight:650}
+.profile-editor .editor-head h2 {color:var(--ink);font:600 18px/1.2 "Segoe UI",sans-serif;margin:0;overflow-wrap:anywhere}
+.profile-editor .editor-head small {margin:3px 0 0;font-size:12px}
+.profile-editor .editor-close {margin-left:auto;flex:none;width:34px;padding:0;border:0;background:transparent;font-size:23px;color:var(--soft)}
+.profile-editor .editor-layout {display:grid;grid-template-columns:211px minmax(0,1fr);flex:1;min-height:0}
+.profile-editor .editor-nav {display:flex;flex-direction:column;gap:5px;background:#1a2023;padding:18px 10px;border-right:1px solid var(--edge);overflow:auto}
+.profile-editor .editor-nav button {display:flex;align-items:center;gap:10px;text-align:left;min-height:39px;padding:8px 12px;background:transparent;
+  border:1px solid transparent;border-radius:7px;color:#b9c3c2;font-size:13px;font-weight:500;line-height:1.25}
+.profile-editor .editor-nav svg {flex:none}
+.profile-editor .editor-nav button[aria-selected=true] {background:#293a34;border-color:#3f5449;color:#c2eed0;font-weight:600}
+.profile-editor .editor-panel {overflow:auto;min-width:0;padding:21px clamp(16px,2.2vw,30px) 15px;scrollbar-gutter:stable}
+.profile-editor .panel-title {margin:0 0 15px;font:600 23px/1.2 "Segoe UI",sans-serif;letter-spacing:-.6px}
+.profile-editor form,.credential-window form {background:transparent;padding:0;border:0;border-radius:0}
+.profile-editor small,.profile-editor .hint,.credential-window small {display:block;color:var(--soft);line-height:1.45;font-size:12px;font-weight:400;margin:6px 0 2px}
+.profile-editor .setting-card,.profile-editor .observed {background:var(--card);border:1px solid var(--edge);border-radius:10px;padding:15px 18px;margin:12px 0}
+.profile-editor .setting-card h3 {margin:0 0 12px;font:600 15px/1.3 "Segoe UI",sans-serif;letter-spacing:.05px;color:#e6ede9}
+.profile-editor label,.credential-window label {color:#cfd8d4;font-size:13px;line-height:1.4;font-weight:500}
+.profile-editor label {margin:10px 0 0;gap:5px}
+.profile-editor :is(input:not([type=radio]):not([type=checkbox]),select,textarea),.credential-window input {
+  background:var(--field);color:var(--ink);border:1px solid #465053;border-radius:6px;width:100%;min-width:0;
+  padding:7px 10px;min-height:34px;font:14px/1.3 "Segoe UI",sans-serif;
+}
+.profile-editor textarea {resize:vertical}
+.profile-editor option {color:var(--ink);background:var(--field)}
+.profile-editor input::placeholder,.profile-editor textarea::placeholder {color:#8d9c9b}
+.profile-editor :is(input[type=checkbox],input[type=radio]) {width:16px;height:16px;min-height:0;min-width:0;flex:none;margin:0;accent-color:var(--accent)}
+.profile-editor label:has(>input[type=checkbox]) {display:flex;align-items:center;gap:9px;min-height:26px}
+.profile-editor button,.credential-window button {border:1px solid #455052;border-radius:6px;background:#2c3437;color:#e4eae7;
+  min-height:32px;padding:6px 11px;font-family:inherit;font-size:13px;font-weight:550;line-height:1.35}
+.profile-editor button:not(:disabled):hover,.credential-window button:not(:disabled):hover {background:#36443f;color:white}
+.profile-editor .setting-card button {margin:8px 5px 1px 0}
+.profile-editor button:disabled,.profile-editor :is(select,input,textarea):disabled {opacity:.56;cursor:not-allowed}
+.profile-editor :focus-visible,.credential-window :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.profile-editor footer,.credential-window footer {justify-content:flex-end;gap:8px;border-top:1px solid var(--edge);padding:12px 0 0;margin:16px 0 0}
+.profile-editor footer button:last-child:not(.secondary),.credential-window footer button:last-child {background:#aad9bd;border-color:#aad9bd;color:#14251d}
+.profile-editor footer button:last-child:not(.secondary):hover {background:#b8e8ca;color:#14251d}
+.profile-editor .choice-row {position:relative;min-inline-size:0;padding:0;display:grid;grid-template-columns:minmax(125px,1fr) minmax(0,2fr);align-items:center;gap:8px}
+.profile-editor fieldset.choice-row>legend {float:left;width:100%;padding:0;font-size:13px;font-weight:550;color:#e0e7e3}
+.profile-editor .segments {display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px}
+.profile-editor .segment {position:relative;display:inline-flex;align-items:center;justify-content:center;margin:0;cursor:pointer}
+.profile-editor .segment input[type=radio] {position:absolute;inset:0;z-index:1;opacity:0;width:100%;height:100%;cursor:inherit}
+.profile-editor .segment span {border:1px solid #455153;background:#191f21;border-radius:6px;padding:5px 10px;min-height:29px;
+  color:#c0cdca;font-size:12px;line-height:17px;text-align:center}
+.profile-editor .segment input:checked+span {border-color:#658e78;background:#30473b;color:#cdf5dc}
+.profile-editor .segment input:focus-visible+span {outline:2px solid var(--accent);outline-offset:2px}
+.profile-editor .segment input:disabled+span {color:#939e9b;border-style:dashed;cursor:not-allowed}
+.profile-editor .surface {padding:9px 0;border-top:1px solid #374042}
+.profile-editor .identity-form>fieldset>.choice-row {border-bottom:1px solid var(--edge);padding-bottom:12px}
+.profile-editor .field-pair {display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.profile-editor .address-pair {grid-template-columns:minmax(0,2fr) minmax(80px,1fr)}
+.profile-editor .setting-details {margin:10px 0;color:var(--soft)}
+.profile-editor .setting-details summary {font-size:13px;color:#aacbb9;padding:4px 0}
+.profile-editor .setting-details>div {border-left:2px solid #3d5047;padding:0 0 2px 12px;margin-top:7px}
+.profile-editor .setting-details fieldset+fieldset {margin-top:14px}
+.profile-editor .setting-value {display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:13px}
+.profile-editor [role=alert] {color:#ffac9e}
+.profile-editor [role=status] {color:#b9e7c6}
+.profile-editor .uuid {margin-top:14px;overflow-wrap:anywhere}
+.profile-editor .observed p {font-size:13px;color:var(--soft)}
+.credential-window main {padding:22px;color:var(--ink);background:var(--base)}
+.credential-window {min-height:100vh}
+@media(max-width:800px){.profile-editor .editor-layout{grid-template-columns:164px minmax(0,1fr)}.profile-editor .editor-nav button{padding-inline:8px}.profile-editor .choice-row{display:block}.profile-editor fieldset.choice-row>legend{float:none;margin-bottom:5px}.profile-editor .segments{justify-content:flex-start}}
+@media(max-width:580px){.profile-editor .editor-layout{display:flex;flex-direction:column}.profile-editor .editor-nav{flex-direction:row;flex:none;padding:6px;overflow-x:auto;border:0;border-bottom:1px solid var(--edge)}.profile-editor .editor-nav button{white-space:nowrap}.profile-editor .editor-nav svg{display:none}.profile-editor .editor-panel{padding:14px;flex:1}.profile-editor .field-pair{grid-template-columns:1fr}}
+
+.profile-editor form>footer {position:sticky;bottom:-15px;z-index:2;background:var(--base);padding-bottom:12px}
+
+.profile-editor footer.create-actions {position:static;flex:none;margin:0;padding:12px 24px;border-top:1px solid var(--edge)}
+
+/* Local compatibility catalog — scoped so the visual V2 layout is unchanged. */
+.workspace .reference-catalog { margin: 24px 0; padding: 20px; border: 1px solid var(--line,#353149); border-radius: 12px; background: #151525; color: #efedf7; }
+.workspace .reference-catalog h2 { font-size: 17px; margin-bottom: 8px; }
+.workspace .reference-catalog h3 { font-size: 14px; margin: 16px 0 8px; }
+.workspace .reference-catalog p { color: #bcb8ce; line-height: 1.55; }
+.workspace .reference-catalog .reference-disclaimer { color: #d2c4f1; font-size: 12px; }
+.workspace .reference-catalog .reference-actions { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:16px 0; }
+.workspace .reference-catalog label { display:grid; gap:6px; min-width:0; font-size:13px; }
+.workspace .reference-catalog input[type=file] { max-width:100%; font-size:12px; padding:8px; min-height:36px; }
+.workspace .reference-catalog .secondary { min-height:34px; padding:7px 12px; }
+.workspace .reference-catalog .reference-preview, .workspace .reference-catalog .reference-entry { padding:14px; border:1px solid #3b344d; border-radius:9px; background:#1b192b; }
+.workspace .reference-catalog .reference-list { display:grid; gap:10px; }
+.workspace .reference-catalog .reference-meta { display:flex; flex-wrap:wrap; gap:8px 16px; justify-content:space-between; font-size:13px; }
+.workspace .reference-catalog .reference-meta span { color:#bcb8ce; }
+.workspace .reference-catalog .reference-counts { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0; font-size:12px; }
+.workspace .reference-catalog .reference-counts span { padding:4px 8px; border:1px solid #413750; border-radius:5px; }
+.workspace .reference-catalog .reference-categories { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:8px; margin:8px 0 14px; }
+.workspace .reference-catalog .reference-categories div { display:flex; justify-content:space-between; gap:8px; padding:7px; border-bottom:1px solid #393248; font-size:12px; }
+.workspace .reference-catalog .reference-preview textarea { width:100%; margin:8px 0; padding:10px; color:#efedf7; background:#10101f; border:1px solid #413750; border-radius:6px; font-family:monospace; }
+.workspace .reference-catalog [role=alert] { color:#ffb3b3; }
+
+/* Compatibility catalog V2: filters and read-only categorical comparison. */
+.workspace .reference-catalog .reference-toolbar {display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:12px 0;}
+.workspace .reference-catalog .reference-toolbar label {flex:1 1 200px; min-width:0;}
+.workspace .reference-catalog .reference-toolbar select {width:100%; min-width:0; min-height:36px; background:#10101f; color:#efedf7; border:1px solid #413750; border-radius:6px; padding:7px; font:inherit;}
+.workspace .reference-catalog .reference-analysis {margin:12px 0; padding:12px; border:1px solid #3b344d; border-radius:9px; background:#1b192b;}
+.workspace .reference-catalog .reference-analysis summary {cursor:pointer; font-size:14px; font-weight:600;}
+.workspace .reference-catalog .reference-table-wrap {overflow-x:auto; margin-top:10px;}
+.workspace .reference-catalog .reference-table {border-collapse:collapse; width:100%; min-width:430px; font-size:12px;}
+.workspace .reference-catalog .reference-table :is(th,td) {padding:8px; border-bottom:1px solid #393248; text-align:left;}
+.workspace .reference-catalog .reference-table th {font-weight:550; color:#ddd5ee;}
+.workspace .reference-catalog .reference-table tr[data-changed=true] {background:#29213c;}
+.workspace .reference-catalog .reference-check {display:flex; align-items:center; gap:8px;}
+.workspace .reference-catalog .reference-check input {width:16px; height:16px; min-height:0; accent-color:#ad54e8;}
+
+/* Catálogo: entrada por colagem e histórico. */
+.workspace .reference-catalog .reference-analysis textarea {width:100%;box-sizing:border-box;min-height:100px;padding:10px;color:#efedf7;background:#10101f;border:1px solid #413750;border-radius:6px;font:12px/1.5 Consolas,monospace;resize:vertical;}
+.workspace .reference-catalog .reference-toolbar input[type=date] {width:100%;min-width:0;min-height:36px;color-scheme:dark;background:#10101f;color:#efedf7;border:1px solid #413750;border-radius:6px;padding:7px;font:inherit;}

@@ -1,0 +1,14 @@
+{
+  "schema": 1,
+  "platform": "win32-x64",
+  "httpsBase": null,
+  "releases": [
+    {
+      "id": "privacy160-160.0.8176.0-a5532b662e20d86e",
+      "version": "160.0.8176.0",
+      "file": "privacy160-160.0.8176.0-a5532b662e20d86e.zip",
+      "bytes": 564910471,
+      "sha": "a5532b662e20d86e19d7691ca398e580b30e1c6d79133a658f6ba1991f3f9ce8"
+    }
+  ]
+}

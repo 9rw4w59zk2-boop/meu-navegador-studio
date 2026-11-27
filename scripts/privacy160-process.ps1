@@ -1,0 +1,50 @@
+param(
+  [Parameter(Mandatory)][ValidateSet('idle','ready','close','network')][string]$Action,
+  [Parameter(Mandatory)][string]$Executable,
+  [int]$BrowserId,
+  [string]$ProfileDirectory
+)
+$ErrorActionPreference = 'Stop'
+if ($Action -eq 'idle') {
+  if (!(Test-Path -LiteralPath $ProfileDirectory -PathType Container)) { exit 0 }
+  $filesystem = New-Object -ComObject Scripting.FileSystemObject
+  $destination = $filesystem.GetFolder($ProfileDirectory).ShortPath
+  foreach ($item in Get-CimInstance Win32_Process -Filter "Name='chrome.exe'") {
+    if ($item.CommandLine -match '(?:^|\s)--type=') { continue }
+    if ($item.CommandLine -match '(?i)"--user-data-dir=([^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=([^\s"]+)') {
+      $candidate = @($Matches[1],$Matches[2],$Matches[3]) -ne $null | Select-Object -First 1
+      if ($candidate -and (Test-Path -LiteralPath $candidate -PathType Container) -and
+          $filesystem.GetFolder($candidate).ShortPath -eq $destination) { exit 3 }
+    }
+  }
+  exit 0
+}
+$browser = Get-Process -Id $BrowserId -ErrorAction SilentlyContinue
+if (!$browser) { if ($Action -eq 'close') { exit 0 }; exit 4 }
+if ($browser.Path -ne $Executable) { exit 4 }
+if ($Action -eq 'network') {
+  $rootStart = $browser.StartTime
+  foreach ($item in Get-CimInstance Win32_Process -Filter "ParentProcessId=$BrowserId AND Name='chrome.exe'") {
+    if ($item.ExecutablePath -eq $Executable -and $item.CreationDate -ge $rootStart -and
+        $item.CommandLine -match '(?:^|\s)--utility-sub-type=network\.mojom\.NetworkService(?:\s|$)') {
+      $item.ProcessId
+    }
+  }
+  if ($browser.HasExited) { exit 4 }
+  exit 0
+}
+$deadline = [DateTime]::UtcNow.AddSeconds(12)
+$requested = @{}
+while ([DateTime]::UtcNow -lt $deadline) {
+  $browser.Refresh()
+  if ($browser.HasExited) { if ($Action -eq 'close') { exit 0 }; exit 4 }
+  $handle = $browser.MainWindowHandle
+  if ($handle -ne [IntPtr]::Zero) {
+    if ($Action -eq 'ready') { exit 0 }
+    if (!$requested.ContainsKey($handle)) {
+      if ($browser.CloseMainWindow()) { $requested[$handle] = $true }
+    }
+  }
+  Start-Sleep -Milliseconds 125
+}
+exit 5

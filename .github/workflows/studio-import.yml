@@ -1,0 +1,60 @@
+name: Importar fontes Studio 0.3.0
+on:
+  push:
+    branches: [main]
+    paths: ['studio-fontes-0.3.0.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: studio-import-030
+  cancel-in-progress: false
+jobs:
+  importar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Conferir e extrair pacote aprovado
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib, pathlib, zipfile, stat, subprocess
+          p = pathlib.Path('studio-fontes-0.3.0.zip')
+          assert p.is_file(), 'Pacote de fontes ausente'
+          assert hashlib.sha256(p.read_bytes()).hexdigest() == 'f98c927ecdb4672787da447b989ba97c0d7e6f5571c8a068c0cc963818814bde', 'SHA-256 inesperado'
+          roots = {'.gitattributes', '.gitignore', 'electron-builder.yml', 'package-lock.json', 'package.json', 'resources', 'scripts', 'src', 'tests', 'tsconfig.json', 'webgl-fingerprints-210.json'}
+          with zipfile.ZipFile(p) as z:
+              entries = z.infolist()
+              assert len(entries) == 172 and z.testzip() is None
+              seen = set()
+              for i in entries:
+                  n = pathlib.PurePosixPath(i.filename)
+                  assert not n.is_absolute() and '..' not in n.parts and '\\' not in i.filename
+                  assert n.parts[0] in roots and not any(x in ('.git', '.github') for x in n.parts)
+                  assert not i.is_dir() and not stat.S_ISLNK(i.external_attr >> 16)
+                  assert i.filename not in seen
+                  seen.add(i.filename)
+                  assert not pathlib.Path(i.filename).exists(), 'Arquivo existente: ' + i.filename
+              for i in entries:
+                  dest = pathlib.Path(i.filename)
+                  dest.parent.mkdir(parents=True, exist_ok=True)
+                  dest.write_bytes(z.read(i))
+              subprocess.run(['git', '-c', 'core.autocrlf=false', 'add', '--', *sorted(roots)], check=True)
+              for i in entries:
+                  staged = subprocess.check_output(['git', 'show', ':' + i.filename])
+                  assert staged == z.read(i), 'Conteúdo staged divergente: ' + i.filename
+          p.unlink()
+          subprocess.run(['git', 'add', '-u', '--', str(p)], check=True)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Importar fontes aprovados do Studio 0.3.0"
+          git push origin HEAD:main
+      - name: Solicitar compilação e publicação
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run studio-release.yml --ref main -f publicar=true
