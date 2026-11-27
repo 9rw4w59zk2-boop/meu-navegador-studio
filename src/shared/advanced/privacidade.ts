@@ -4,7 +4,10 @@
 import { mediaPolicy, type MediaPolicy } from '../media'
 import { assertRouteCompatible, validateIdentity, type FallbackFamily, type OptionalFontFamily, type IdentitySettings } from '../identity'
 
+import {validateProtectedPorts} from '../port-protection'
+
 interface ControlesAdicionais {
+  portasProtegidas?:number[]
   cpu?: number
   memoria?: number
   janela?: string
@@ -28,7 +31,7 @@ export interface AjustesPrivacidade extends ControlesAdicionais {
   dnt: 'off' | 'send'
   cookiesTerceiros: 'off' | 'block'
   redeLocal: 'off' | 'block'
-  rtc: 'route' | 'default' | 'blocked' | 'proxyOnly' | 'disable_non_proxied_udp' | 'default_public_interface_only' | 'default_public_and_private_interfaces'
+  rtc: 'altered' | 'route' | 'default' | 'blocked' | 'proxyOnly' | 'disable_non_proxied_udp' | 'default_public_interface_only' | 'default_public_and_private_interfaces'
   localizacao: 'native' | 'ask' | 'block'
   hardware: 'on' | 'off'
 }
@@ -57,7 +60,7 @@ const OPÇÕES: { [K in Exclude<keyof AjustesPrivacidade, 'identidadeNormal' | '
   graficos: ['on', 'off', 'block'],
   dnt:['off','send'], cookiesTerceiros:['off','block'],
   redeLocal: ['off','block'],
-  rtc: ['route', 'default', 'blocked', 'proxyOnly', 'disable_non_proxied_udp', 'default_public_interface_only', 'default_public_and_private_interfaces'],
+  rtc: ['altered','route', 'default', 'blocked', 'proxyOnly', 'disable_non_proxied_udp', 'default_public_interface_only', 'default_public_and_private_interfaces'],
   localizacao: ['native', 'ask', 'block'],
   hardware: ['on', 'off']
 }
@@ -66,10 +69,11 @@ export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade 
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
   const { identidadeNormal, midiaNormal, ...dados }: Record<string, unknown> = { dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
-  const adicionais = ['cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
+  const adicionais = ['portasProtegidas','cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
   if (Object.keys(dados).some(key => !Object.hasOwn(OPÇÕES,key) && !adicionais.includes(key)) ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
+  if (dados.portasProtegidas !== undefined) dados.portasProtegidas=validateProtectedPorts(dados.portasProtegidas)
   const base = dados as unknown as AjustesPrivacidade
   converterControles(base, base.rtc === 'proxyOnly')
   if (identidadeNormal === undefined) {
@@ -105,7 +109,9 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
     assertRouteCompatible(ajustes.identidadeNormal, comProxy)
     return ajustes.identidadeNormal
   }
-  return converterControles(ajustes, comProxy)
+  const identity=converterControles(ajustes, comProxy)
+  assertRouteCompatible(identity,comProxy)
+  return identity
 }
 
 function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): IdentitySettings {
@@ -141,6 +147,7 @@ function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): Ident
     ...(ajustes.fontesExtras?.length ? {extraFonts:ajustes.fontesExtras} : {}),
     ...(ajustes.cameras !== undefined ? {virtualCameras:ajustes.cameras,virtualAudio:{inputs:ajustes.audioEntradas??3,outputs:ajustes.audioSaidas??3}} : {}),
 
+    ...(ajustes.portasProtegidas ? {protectedPorts:ajustes.portasProtegidas} : {}),
     webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,
     ...(ajustes.dnt==='send'?{dnt:true}:{}),
     ...(ajustes.cookiesTerceiros==='block'?{blockThirdPartyCookies:true}:{}),

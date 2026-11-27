@@ -1,3 +1,4 @@
+import {parseProtectedPorts} from '../../../shared/port-protection'
 import { useEffect, useState } from 'react'
 import type { Configuracoes } from '../../../shared/advanced/types'
 import {
@@ -27,7 +28,7 @@ const CAMPOS: { [K in Campo]: { titulo: string, dica: string, opcoes: { value: A
   redeLocal: { titulo: 'Acesso de sites à rede local', dica: 'Aplica as permissões de rede local e loopback do Chromium.', opcoes: [
     {value:'off',label:'Padrão do Chromium'}, {value:'block',label:'Bloquear'}] },
   rtc: { titulo: 'WebRTC', dica: 'A restrição de UDP se aplica a conexões fora do proxy. Real exige uma rota direta.', opcoes: [
-    {value:'route',label:'Seguir a rota'}, {value:'default',label:'Real'}, {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
+    {value:'altered',label:'Alterado (UDP restrito)'},{value:'route',label:'Seguir a rota'}, {value:'default',label:'Real'}, {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
     {value:'default_public_interface_only',label:'Interface pública padrão'},
     {value:'default_public_and_private_interfaces',label:'Interfaces pública e privada padrão'},
     {value:'blocked',label:'Desativado'}, {value:'proxyOnly',label:'Somente proxy'}] },
@@ -49,6 +50,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
   const [idEditando, setIdEditando] = useState<string | null>(null)
   const [nome, setNome] = useState('')
   const [ajustes, setAjustes] = useState<AjustesPrivacidade>({...AJUSTES_REFORCADOS})
+  const [portas,setPortas]=useState('')
   const [aviso, setAviso] = useState('')
   const [salvando, setSalvando] = useState(false)
   const [perfisNormais, setPerfisNormais] = useState<{id:string;name:string}[]>([])
@@ -76,6 +78,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
     finally {setCarregandoNormal(false)}
   }
   const editar = (item?: PredefinicaoPrivacidade) => {
+    setPortas(item?.ajustes.portasProtegidas?.join(', ')??'')
     setPerfilNormalSelecionado('')
     setIdEditando(item?.id ?? '')
     setNome(item?.nome ?? '')
@@ -92,7 +95,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
     setSalvando(true)
     try {
       const nova: PredefinicaoPrivacidade = {
-        id: idEditando || crypto.randomUUID(), nome: titulo, ajustes: validarAjustesPrivacidade(ajustes)
+        id: idEditando || crypto.randomUUID(), nome: titulo, ajustes: validarAjustesPrivacidade({...ajustes,portasProtegidas:ajustes.identidadeNormal?undefined:parseProtectedPorts(portas)})
       }
       const atualizada = idEditando ? lista.map(item => item.id === idEditando ? nova : item) : [...lista, nova]
       if (await salvar({predefinicoesPrivacidade: atualizada})) {
@@ -161,7 +164,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       <div className="linha" style={{flexWrap:'wrap'}}>
         <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_DESLIGADOS,canvas:'noise',audio:'noise',webglImage:'noise'})}>Noise onde suportado</button>
         <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_REFORCADOS,webglMetadata:'mask',hardware:'on'})}>Tudo On (proteções disponíveis)</button>
-        <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_DESLIGADOS})}>Tudo Off</button>
+        <button className="btn pequeno" onClick={()=>{setPortas('');setAjustes({...AJUSTES_DESLIGADOS})}}>Tudo Off</button>
       </div>
       <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
         {(Object.keys(CAMPOS) as Campo[]).map(chave=><label className="campo" key={chave}>
@@ -172,6 +175,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
           <span className="dica">{CAMPOS[chave].dica}</span>
         </label>)}
       </div>
+        <label className="campo">Portas bloqueadas pelo proxy<input value={portas} placeholder="Ex.: 3389, 5900" onChange={e=>setPortas(e.target.value)}/></label>
         <h3>Hardware e janela</h3>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
           <label className="campo">CPU divulgada

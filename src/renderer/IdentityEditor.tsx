@@ -1,3 +1,4 @@
+import {commonProtectedPorts,parseProtectedPorts} from '../shared/port-protection';
 import {PredefinicoesPrivacidade} from './advanced/telas/PredefinicoesPrivacidade';
 import {identidadeDaPredefinicao, validarPredefinicoesPrivacidade, type PredefinicaoPrivacidade} from '../shared/advanced/privacidade';
 import {Card,Choices,More,type EditorTab} from './editor-controls';
@@ -47,6 +48,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   const [display,setDisplay] = useState(nativeDisplay);
   const customSize = usesCustomWindowSize(display);
   const [restrictions,setRestrictions] = useState<ApiRestriction[]>([]);
+  const [portsText,setPortsText]=useState('');
   const [localWebgl, setLocalWebgl] = useState<LocalWebgl>();
   const [graphicsPreset, setGraphicsPreset] = useState<GraphicsPreset>();
   const [reduceGraphics,setReduceGraphics] = useState(false);
@@ -113,6 +115,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
       setRestrictions(current=>[...current.filter(key=>key==='webgl2'),...(policy?.restrictions??[])]);
       setDnt(policy?.dnt===true?'true':'');setBlockThirdParty(!!policy?.blockThirdPartyCookies);
       setBlockLocalNetwork(!!policy?.blockLocalNetwork);
+      setPortsText(policy?.protectedPorts?.join(', ')??'');
       setRtc(policy?.webRTC??'inherit');setLocationPolicy(policy?.geolocation??'');setGeoSites('');
       setReduceGraphics(!!policy?.graphics);setCompatibleGraphics(false);setNativeWebglInfo(false);
       setMaskWebgl(!!policy?.maskWebgl);setLabels(undefined);setLocalWebgl(undefined);
@@ -136,6 +139,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   function restoreManual(settings:ManualSettings) {
+    setPortsText(settings.protectedPorts?.join(', ')??'');
     fixed.current.clear();
     setLanguages(settings.languages.join(', '));
     setBlockLocalNetwork(!!settings.blockLocalNetwork);setRtc(settings.webRTC);setUiLanguage(settings.uiLanguage??'');setMaximized(!!settings.launchFlags?.includes('--start-maximized'));
@@ -197,7 +201,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   }, [profile.id]);
 
   function onlyDisclosurePreferences(current = restrictions) {
-    return !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
+    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
       !display.size && !display.scale && display.screen === 'monitor';
   }
   function drawFontList() {
@@ -236,7 +240,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     const launchFlags=mode==='manual' && args.length ? launchArguments(args) : undefined;
     const settings: IdentitySettings = mode === 'automatic' ? { version: 1, mode } : {
       version: 1, mode, languages: languages.trim() ? languages.split(',').map(tag => tag.trim()) : [],
-      ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
+      ...(portsText.trim()?{protectedPorts:parseProtectedPorts(portsText)}:{}), ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
       ...(nativeWebglInfo?{nativeWebglInfo:true}:{}),
       ...(maskWebgl?{maskWebgl:true,...(labels?{webglLabels:labels}:{})}:{}),
       ...resolveNoise(noise,savedNoise),
@@ -434,19 +438,23 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           {external && <Card title="Acesso de sites à rede local">
             <label><input type="checkbox" checked={blockLocalNetwork} onChange={e=>{setMode('manual');setBlockLocalNetwork(e.target.checked);}}/>Bloquear pedidos de acesso à rede local e ao loopback</label>
             <small>Aplica-se às requisições sujeitas à permissão de rede local do Chromium. As portas do Windows continuam sob controle do sistema.</small>
+            <label>Portas bloqueadas pelo proxy<input value={portsText} placeholder="Ex.: 3389, 5900" onChange={e=>{setMode('manual');setPortsText(e.target.value);}}/></label>
+            <button type="button" onClick={()=>{setMode('manual');setPortsText(commonProtectedPorts.join(', '));}}>Usar lista sugerida</button>
+            <small>Requer proxy ao abrir. Bloqueia as portas de destino das conexões TCP intermediadas.</small>
           </Card>}
           <Card title="Conexão em tempo real">
             <Choices label="WebRTC" value={rtc} onChange={v=>setRtc(v as RtcPreference)} options={[
-              {value:'altered',label:'Alterado',disabled:true},{value:'default',label:'Real',disabled:proxied},
+              {value:'altered',label:'Alterado (UDP restrito)',disabled:!external},{value:'default',label:'Real',disabled:proxied},
               {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
               {value:'blocked',label:'Desativado',disabled:!external},{value:'proxyOnly',label:'Somente proxy'}
             ]}/>
-            <small>Alterado indisponível: o motor não substitui o IP anunciado. {proxied?'Real exige uma rota direta.':rtc==='proxyOnly'?'Cadastre um proxy antes de abrir o perfil.':''} {!external && 'Desativado exige o motor externo.'}</small>
+            <small>Alterado restringe UDP fora do proxy e preserva o ICE nativo. {proxied?'Real exige uma rota direta.':rtc==='proxyOnly'?'Cadastre um proxy antes de abrir o perfil.':''} {!external && 'Desativado exige o motor externo.'}</small>
             <More label={({inherit:'Herdar a política da rota',default_public_interface_only:'Interface pública padrão',default_public_and_private_interfaces:'Interfaces pública e privada',disable_non_proxied_udp:'UDP restrito à rota'} as Record<string,string>)[rtc]??'Políticas avançadas de conexão'}>
               <small>Real permite conexões diretas. O Chromium usa mDNS para ocultar endereços locais quando aplicável. Somente proxy exige uma rota e restringe UDP fora dela.</small>
               <label>Política de conexão<select value={rtc} onChange={e=>setRtc(e.target.value as RtcPreference)}>
               {profile.engine==='privacy160' && <option value="blocked">Bloquear conexões WebRTC</option>}
               <option value="proxyOnly">Exigir proxy e restringir UDP fora dele</option>
+              {external && <option value="altered">Alterado (UDP restrito)</option>}
               <option value="inherit">Herdar da rota do perfil</option>
               <option value="default" disabled={proxied}>Padrão do Chromium (conexão direta)</option>
               <option value="default_public_interface_only" disabled={proxied}>Somente interface pública padrão</option>

@@ -1,4 +1,5 @@
 import { validateGraphicsPreset, type GraphicsPreset } from './gpu-capabilities';
+import {missingPortProtectionRoute, validateProtectedPorts} from './port-protection';
 import {httpsAddress} from './address';
 import { validateDisplay, type DisplaySettings } from './display';
 import {readRestrictions, type ApiRestriction} from './api-restrictions';
@@ -21,7 +22,7 @@ function validateLocalWebgl(input: unknown): LocalWebgl | undefined {
 export const genericGraphicsLabels:Readonly<WebGLLabels>=Object.freeze({
   vendor:'WebKit',renderer:'WebKit WebGL',unmaskedVendor:'Generic',unmaskedRenderer:'Generic Renderer'
 });
-export type RtcPreference = 'inherit' | 'default' | 'default_public_interface_only' | 'default_public_and_private_interfaces' | 'disable_non_proxied_udp' | 'blocked' | 'proxyOnly';
+export type RtcPreference = 'altered' | 'inherit' | 'default' | 'default_public_interface_only' | 'default_public_and_private_interfaces' | 'disable_non_proxied_udp' | 'blocked' | 'proxyOnly';
 export const cpuLimits = [1,2,3,4,5,6,7,8,9,10,11,12,16] as const;
 export const memoryLimits = [1,2,4,8,16,32] as const;
 export interface HardwareLimits {
@@ -93,7 +94,7 @@ export type FallbackFamily = typeof fallbackFamilies[number];
 export interface IpRegionPolicy {endpoint:string; zone:boolean; location:boolean; proxyLocale?:true; requireProxy?:true; nativeZone?:true}
 export type IdentitySettings =
   | { version: 1; mode: 'automatic'; localWebgl?: LocalWebgl; graphicsPreset?: GraphicsPreset }
-  | { version: 1; mode: 'manual'; localWebgl?: LocalWebgl; graphicsPreset?: GraphicsPreset; uiLanguage?: 'en-US'|'fr'; fallbackEncoding?: 'UTF-8'|'windows-1252'; scriptFonts?:true; requireNativeIdentity?:true; restrictRangeRects?:true; fullUserAgent?: true; pinnedVersion?:string; restrictions?: ApiRestriction[]; noise?: NoiseSurface[]; fineNoise?: NoiseSurface[]; canvasStep?: number; audioBits?: number; virtualCameras?: number; virtualAudio?: {inputs:number;outputs:number}; extraFonts?: OptionalFontFamily[]; sansFamily?: FallbackFamily; blockLocalNetwork?: true; blockThirdPartyCookies?: true; geolocation?: LocationPolicy; locationOrigins?:string[]; nativeWebglInfo?: true; maskWebgl?: true; webglLabels?: WebGLLabels; individualNoise?: ('canvas'|'audio')[]; dnt?: boolean; dns?: string; ipRegion?: IpRegionPolicy; launchFlags?: LaunchFlag[]; titleFromProfile?: true; startupPages?: string[]; fonts?: 'reduced'; graphics?: 'reduced' | 'compatible'; hardware?: 'restricted' | HardwareLimits; display?: DisplaySettings; languages: string[]; webRTC: RtcPreference; referenceTimeZone: string | null };
+  | { version: 1; mode: 'manual'; localWebgl?: LocalWebgl; graphicsPreset?: GraphicsPreset; uiLanguage?: 'en-US'|'fr'; fallbackEncoding?: 'UTF-8'|'windows-1252'; scriptFonts?:true; requireNativeIdentity?:true; restrictRangeRects?:true; fullUserAgent?: true; pinnedVersion?:string; restrictions?: ApiRestriction[]; noise?: NoiseSurface[]; fineNoise?: NoiseSurface[]; canvasStep?: number; audioBits?: number; virtualCameras?: number; virtualAudio?: {inputs:number;outputs:number}; extraFonts?: OptionalFontFamily[]; sansFamily?: FallbackFamily; protectedPorts?:number[]; blockLocalNetwork?: true; blockThirdPartyCookies?: true; geolocation?: LocationPolicy; locationOrigins?:string[]; nativeWebglInfo?: true; maskWebgl?: true; webglLabels?: WebGLLabels; individualNoise?: ('canvas'|'audio')[]; dnt?: boolean; dns?: string; ipRegion?: IpRegionPolicy; launchFlags?: LaunchFlag[]; titleFromProfile?: true; startupPages?: string[]; fonts?: 'reduced'; graphics?: 'reduced' | 'compatible'; hardware?: 'restricted' | HardwareLimits; display?: DisplaySettings; languages: string[]; webRTC: RtcPreference; referenceTimeZone: string | null };
 
 export interface IdentitySnapshot {
   requested: IdentitySettings;
@@ -116,7 +117,7 @@ export function validateIdentity(input: unknown): IdentitySettings {
     return { version: 1, mode: 'automatic', ...presetFields };
   }
   if (data.mode !== 'manual' || Object.keys(data).some(key =>
-    !['version','mode','languages','webRTC','referenceTimeZone','hardware','display','graphics','graphicsPreset','localWebgl','fonts','restrictions','noise','fineNoise','canvasStep','audioBits','virtualCameras','virtualAudio','extraFonts','sansFamily','blockThirdPartyCookies','blockLocalNetwork','geolocation','locationOrigins','dnt','dns','uiLanguage','fallbackEncoding','scriptFonts','pinnedVersion','requireNativeIdentity','restrictRangeRects','fullUserAgent','nativeWebglInfo','maskWebgl','webglLabels','individualNoise','ipRegion','launchFlags','titleFromProfile','startupPages'].includes(key))) throw new Error('Opção de identidade desconhecida.');
+    !['version','mode','languages','webRTC','referenceTimeZone','hardware','display','graphics','graphicsPreset','localWebgl','fonts','restrictions','noise','fineNoise','canvasStep','audioBits','virtualCameras','virtualAudio','extraFonts','sansFamily','blockThirdPartyCookies','blockLocalNetwork','protectedPorts','geolocation','locationOrigins','dnt','dns','uiLanguage','fallbackEncoding','scriptFonts','pinnedVersion','requireNativeIdentity','restrictRangeRects','fullUserAgent','nativeWebglInfo','maskWebgl','webglLabels','individualNoise','ipRegion','launchFlags','titleFromProfile','startupPages'].includes(key))) throw new Error('Opção de identidade desconhecida.');
   if (!Array.isArray(data.languages) || data.languages.length > 10)
     throw new Error('Informe até dez idiomas em ordem de preferência.');
   const languages = Array.from(data.languages, (tag: unknown) => {
@@ -129,7 +130,8 @@ export function validateIdentity(input: unknown): IdentitySettings {
       (languages.length!==1 && !(languages.length===0 && (data.ipRegion as Partial<IpRegionPolicy>|null)?.proxyLocale===true))))
     throw Error('Escolha um idioma de conteúdo para separar o idioma da interface.');
   const webRTC = data.webRTC;
-  if (webRTC !== 'inherit' && webRTC !== 'default' && webRTC !== 'default_public_interface_only' && webRTC !== 'default_public_and_private_interfaces' && webRTC !== 'disable_non_proxied_udp' && webRTC !== 'blocked' && webRTC !== 'proxyOnly')
+  const protectedPorts=validateProtectedPorts(data.protectedPorts);
+  if (webRTC !== 'altered' && webRTC !== 'inherit' && webRTC !== 'default' && webRTC !== 'default_public_interface_only' && webRTC !== 'default_public_and_private_interfaces' && webRTC !== 'disable_non_proxied_udp' && webRTC !== 'blocked' && webRTC !== 'proxyOnly')
     throw new Error('Política WebRTC inválida.');
   let referenceTimeZone = null;
   if (data.referenceTimeZone !== null) {
@@ -281,18 +283,19 @@ export function validateIdentity(input: unknown): IdentitySettings {
     throw Error('Posição inicial e maximização exigem a janela nativa.');
   if(launchFlags?.includes('--start-fullscreen') && display?.size)throw Error('Escolha tela cheia ou tamanho inicial.');
   if (launchFlags?.includes('--start-maximized') && display?.size) throw Error('Escolha tamanho inicial ou abertura maximizada.');
-  if (!data.blockLocalNetwork && !localWebgl && !preset && !scriptFonts && !requireNativeIdentity && !restrictRangeRects && !pinnedVersion && !virtualCameras && !uiLanguage && !fallbackEncoding && !fullUserAgent && !sansFamily && !blockThirdPartyCookies && !maskWebgl && !nativeWebglInfo && !ipRegion && !dns && !launchFlags && dnt===undefined && !titleFromProfile && !startupPages && !geolocation && !noise.length && !restrictions.length && !fonts && !graphics && !hardware && !display && !languages.length && webRTC === 'inherit' && !referenceTimeZone)
+  if (!protectedPorts && !data.blockLocalNetwork && !localWebgl && !preset && !scriptFonts && !requireNativeIdentity && !restrictRangeRects && !pinnedVersion && !virtualCameras && !uiLanguage && !fallbackEncoding && !fullUserAgent && !sansFamily && !blockThirdPartyCookies && !maskWebgl && !nativeWebglInfo && !ipRegion && !dns && !launchFlags && dnt===undefined && !titleFromProfile && !startupPages && !geolocation && !noise.length && !restrictions.length && !fonts && !graphics && !hardware && !display && !languages.length && webRTC === 'inherit' && !referenceTimeZone)
     throw new Error('Escolha uma preferência manual ou use o modo automático.');
-  return { version: 1, mode: 'manual', ...presetFields, ...(data.blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), languages, webRTC, referenceTimeZone, ...(canvasStep?{canvasStep}:{}), ...(sampleBits?{audioBits:sampleBits}:{}), ...(virtualCameras?{virtualCameras}:{}), ...(virtualAudio?{virtualAudio}:{}), ...(extraFonts.length?{extraFonts}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(fallbackEncoding?{fallbackEncoding}:{}), ...(requireNativeIdentity?{requireNativeIdentity}:{}), ...(restrictRangeRects?{restrictRangeRects}:{}), ...(fullUserAgent?{fullUserAgent}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdPartyCookies?{blockThirdPartyCookies}:{}), ...(nativeWebglInfo?{nativeWebglInfo}:{}), ...(maskWebgl?{maskWebgl}:{}), ...(webglLabels?{webglLabels}:{}), ...(individual?{individualNoise:individual as ('canvas'|'audio')[]}:{}), ...(ipRegion?{ipRegion}:{}), ...(dns?{dns}:{}), ...(launchFlags?{launchFlags}:{}), ...(dnt!==undefined?{dnt}:{}), ...(titleFromProfile?{titleFromProfile}:{}), ...(startupPages?{startupPages}:{}), ...(noise.length ? {noise:noiseSurfaces.filter(k => noise.includes(k))} : {}), ...(fine.length ? {fineNoise:noiseSurfaces.filter(k=>fine.includes(k))} : {}), ...(geolocation ? {geolocation} : {}), ...(locationOrigins?{locationOrigins}:{}), ...(restrictions.length ? {restrictions} : {}), ...(hardware ? {hardware} : {}), ...(display ? {display} : {}), ...(graphics ? {graphics} : {}), ...(fonts ? {fonts} : {}) };
+  return { version: 1, mode: 'manual', ...presetFields, ...(protectedPorts?{protectedPorts}:{}), ...(data.blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), languages, webRTC, referenceTimeZone, ...(canvasStep?{canvasStep}:{}), ...(sampleBits?{audioBits:sampleBits}:{}), ...(virtualCameras?{virtualCameras}:{}), ...(virtualAudio?{virtualAudio}:{}), ...(extraFonts.length?{extraFonts}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(fallbackEncoding?{fallbackEncoding}:{}), ...(requireNativeIdentity?{requireNativeIdentity}:{}), ...(restrictRangeRects?{restrictRangeRects}:{}), ...(fullUserAgent?{fullUserAgent}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdPartyCookies?{blockThirdPartyCookies}:{}), ...(nativeWebglInfo?{nativeWebglInfo}:{}), ...(maskWebgl?{maskWebgl}:{}), ...(webglLabels?{webglLabels}:{}), ...(individual?{individualNoise:individual as ('canvas'|'audio')[]}:{}), ...(ipRegion?{ipRegion}:{}), ...(dns?{dns}:{}), ...(launchFlags?{launchFlags}:{}), ...(dnt!==undefined?{dnt}:{}), ...(titleFromProfile?{titleFromProfile}:{}), ...(startupPages?{startupPages}:{}), ...(noise.length ? {noise:noiseSurfaces.filter(k => noise.includes(k))} : {}), ...(fine.length ? {fineNoise:noiseSurfaces.filter(k=>fine.includes(k))} : {}), ...(geolocation ? {geolocation} : {}), ...(locationOrigins?{locationOrigins}:{}), ...(restrictions.length ? {restrictions} : {}), ...(hardware ? {hardware} : {}), ...(display ? {display} : {}), ...(graphics ? {graphics} : {}), ...(fonts ? {fonts} : {}) };
 }
 
 export function nativeRtcPolicy(choice:RtcPreference,proxied:boolean) {
-  if(proxied)return 'disable_non_proxied_udp';
+  if(proxied || choice==='altered')return 'disable_non_proxied_udp';
   if(choice==='proxyOnly')throw Error('WebRTC: este modo exige um proxy configurado.');
   return choice==='blocked'?'inherit':choice;
 }
 
 export function assertRouteCompatible(settings: IdentitySettings, proxied: boolean) {
+  if (!proxied && settings.mode==='manual' && settings.protectedPorts?.length) throw Error(missingPortProtectionRoute);
   if (!proxied && settings.mode==='manual' && (settings.ipRegion?.proxyLocale || settings.ipRegion?.requireProxy))
     throw Error('Identidade regional: configure um proxy para obter o idioma ou o fuso antes de abrir.');
   if (!proxied && settings.mode==='manual' && settings.webRTC==='proxyOnly')throw Error('WebRTC: este modo exige um proxy configurado.');

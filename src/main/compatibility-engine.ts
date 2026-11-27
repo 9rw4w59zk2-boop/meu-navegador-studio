@@ -233,7 +233,7 @@ export class CompatibilityEngine {
               const saved=this.store.readProxy(rtc.source);
               if(!saved)throw Error('WebRTC: a rota selecionada está indisponível. Confira o proxy antes de abrir.');
               const identity=this.store.identity(rtc.source).requested;
-              bridge=await profileProxyBridge(saved.endpoint,saved.secret?await unseal(saved.secret):undefined,message=>this.routeErrors.set(id,message),identity.mode==='manual'?identity.dns:undefined);
+              bridge=await profileProxyBridge(saved.endpoint,saved.secret?await unseal(saved.secret):undefined,message=>this.routeErrors.set(id,message),identity.mode==='manual'?identity.dns:undefined,identity.mode==='manual'?identity.protectedPorts:undefined);
               rtcRoute=['127.0.0.1','::1','[::1]'].includes(saved.endpoint.host)?'local-proxy':'remote-proxy';
             }
             const engine='privacy160';

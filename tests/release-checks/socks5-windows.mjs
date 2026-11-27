@@ -62,6 +62,22 @@ try {
    await profiles('close',normal);
   }
   await checkNormal('direto',-1,true);
+  const altered={version:1,mode:'manual',webRTC:'altered',referenceTimeZone:null,languages:[]};
+  await profiles('setIdentity',normal,altered);
+  await profiles('openNormal',normal);
+  const policyCommand=[
+    "$chrome=Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\"",
+    "$main=@($chrome | Where-Object {$_.CommandLine -like \"*$env:QA_POLICY_PROFILE*\" -and $_.CommandLine -notmatch '--type='})",
+    "if($main.Count -ne 1 -or $main[0].CommandLine -notmatch '--webrtc-ip-handling-policy=disable_non_proxied_udp'){exit 1}"
+  ].join(';');
+  await promisify(execFile)('powershell.exe',['-NoProfile','-NonInteractive','-Command',policyCommand],{
+    windowsHide:true,env:{...process.env,QA_POLICY_PROFILE:normal}
+  });
+  await profiles('close',normal);
+  await profiles('setIdentity',normal,{...altered,protectedPorts:[lab.secondPort]});
+  await assert.rejects(profiles('openNormal',normal),/exige proxy configurado/i);
+  await profiles('setIdentity',normal,{version:1,mode:'automatic'});
+  console.log('Normal direto: política UDP entregue ao processo; abertura recusada ao exigir portas protegidas sem proxy.');
   const endpoint={scheme:'socks5',host:'127.0.0.1',port:lab.plainPort};
   await profiles('setProxy',normal,endpoint,'none');
   await checkNormal('sem-auth',2);
@@ -90,6 +106,31 @@ try {
   assert.equal((await profiles('list')).filter(p=>normalIds.includes(p.id)&&p.open).length,3);
   for(const id of normalIds) await profiles('close',id);
   console.log('Normal: três navegadores abertos simultaneamente, cada um na rota salva.');
+  const manual={version:1,mode:'manual',webRTC:'altered',referenceTimeZone:null,languages:[],protectedPorts:[lab.secondPort]};
+  const probe=async(tag,reachable)=>{
+    await until(()=>lab.probes.some(p=>p.tag===tag),'Sem confirmação da página '+tag);
+    const result=lab.probes.find(p=>p.tag===tag);
+    assert.equal(result.reachable,reachable);assert.equal(result.rtc,'complete');assert.equal(result.udp,'0');
+    console.log(tag,JSON.stringify(result));
+  };
+  await profiles('openNormal',normal);await forward(lab.url('policy-control'));
+  await probe('policy-control',true);await profiles('close',normal);
+  assert.ok(lab.targetAttempts.length>0);
+  const attempts=lab.targetAttempts.length;
+  await profiles('setIdentity',normal,manual);
+  const snapshot=await profiles('getIdentity',normal);
+  assert.deepEqual(snapshot.protectedPorts,[lab.secondPort]);
+  await profiles('openNormal',normal);await forward(lab.url('policy-normal'));
+  await probe('policy-normal',false);await profiles('close',normal);
+  const base={canvas:'off',audio:'off',webglImage:'off',webglMetadata:'off',fontes:'off',graficos:'off',hardware:'off'};
+  const batch=await adv('criarEmMassa',{quantidade:1,nomeBase:'QA políticas copiadas',comecarDe:1,modoProxy:'lista',listaProxies:lines[2],tipoProxy:'socks5',etiqueta:'QA',sistema:'windows',site:lab.url('policy-advanced'),abrirAoCriar:false,privacidade:'personalizada',ajustesPrivacidade:{...base,identidadeNormal:snapshot}});
+  assert.equal(batch.criados,1);
+  await close();({page,application,catalog}=await open());
+  const target=(await adv('listarPerfis')).find(p=>p.nome.startsWith('QA políticas copiadas'));
+  assert.deepEqual(await page.evaluate(id=>window.desktop.advancedProfiles.getIdentity(id),target.id),snapshot);
+  await adv('abrirPerfis',[target.id]);await probe('policy-advanced',false);
+  assert.equal(lab.targetAttempts.length,attempts,'Uma porta bloqueada chegou ao upstream.');
+  await adv('encerrarTodos');
   await saveAuth('rejeitado-no-ensaio');
   await profiles('openNormal',normal);
   await forward(lab.url('bloqueado',true));

@@ -18,6 +18,7 @@ export class IdentityManager {
     const settings = validateIdentity(input);
     if (settings.localWebgl && !isCatalogSelection(settings.localWebgl)) throw Error('Seleção ausente do catálogo WebGL local.');
     if (this.store.get(id).engine === 'privacy160') validateRegionalLocale(settings);
+    else if (settings.mode === 'manual' && (settings.protectedPorts?.length || settings.webRTC === 'altered')) throw new Error('A proteção de portas e o modo WebRTC Alterado exigem o Chromium 160.');
     else if (settings.graphicsPreset || settings.localWebgl) throw new Error('O catálogo de referências gráficas exige o Chromium 160.');
     else if (settings.mode === 'manual' && (settings.scriptFonts || settings.requireNativeIdentity || settings.restrictRangeRects || settings.virtualCameras || settings.uiLanguage || settings.webRTC==='blocked' || settings.fallbackEncoding || settings.fullUserAgent || settings.sansFamily || settings.blockLocalNetwork || settings.blockThirdPartyCookies || settings.maskWebgl || settings.nativeWebglInfo || settings.ipRegion || settings.dns || settings.launchFlags || settings.noise?.length || settings.geolocation || settings.dnt!==undefined || settings.titleFromProfile || settings.startupPages)) throw new Error('Estes controles exigem o Chromium 160.');
     else if (settings.mode === 'manual' && settings.restrictions?.length) throw new Error('As restrições de APIs exigem o Chromium 160.');

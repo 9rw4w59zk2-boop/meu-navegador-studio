@@ -8,6 +8,7 @@ import type {BrowserContext} from 'playwright-core';
 import type {Credentials} from './proxy-credentials';
 import type {ProxyEndpoint} from '../shared/proxy';
 import {proxyErrors,readBytes,readDestination,upstreamTunnel} from './proxy-tunnel';
+import {portIsProtected} from '../shared/port-protection';
 
 const run=promisify(execFile);
 let pendingTable:Promise<string>|undefined;
@@ -25,7 +26,7 @@ export async function loopbackClient(socket:Socket){
   return await socketOwner(socket.remotePort,socket.localPort)??await socketOwner(socket.remotePort,socket.localPort);
 }
 
-export async function profileProxyBridge(endpoint:ProxyEndpoint,creds:Credentials|undefined,onError:(reason:string)=>void,dns?:string){
+export async function profileProxyBridge(endpoint:ProxyEndpoint,creds:Credentials|undefined,onError:(reason:string)=>void,dns?:string,protectedPorts?:readonly number[]){
   const sockets=new Set<Socket>();
   let closed=false,reason='',denied=false,verified=false;
   let authenticated=false;
@@ -60,6 +61,11 @@ export async function profileProxyBridge(endpoint:ProxyEndpoint,creds:Credential
       const req=await readBytes(client,4);
       if(req[0]!==5 || req[1]!==1 || req[2]!==0)return client.destroy();
       const dest=await readDestination(client,req[3]);
+      if(portIsProtected(dest.port,protectedPorts)){
+        // SOCKS5: 'connection not allowed by ruleset'. Não conecta ao destino.
+        client.end(Buffer.from([5,2,0,1,0,0,0,0,0,0]));
+        return;
+      }
       // Serialize the first challenge so parallel startup requests cannot
       // repeatedly submit an unverified credential after a rejection.
       while(first)await first;
