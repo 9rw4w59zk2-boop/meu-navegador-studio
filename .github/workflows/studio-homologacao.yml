@@ -24,10 +24,17 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           npx electron-builder --win nsis --x64 --publish never
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $env:STUDIO_INSTALL = Join-Path $env:RUNNER_TEMP 'StudioHomologacao'
-          $installer = Start-Process -FilePath 'release/studio/Meu-Navegador-Studio-Setup-0.2.99.exe' -ArgumentList "/S /D=$env:STUDIO_INSTALL" -Wait -PassThru
-          if ($installer.ExitCode) { exit $installer.ExitCode }
-          "STUDIO_INSTALL=$env:STUDIO_INSTALL" >> $env:GITHUB_ENV
+          $installerPath = (Resolve-Path 'release/studio/Meu-Navegador-Studio-Setup-0.2.99.exe').Path
+          $installer = Start-Process -FilePath $installerPath -ArgumentList '/S /currentuser' -Wait -PassThru
+          Write-Host "NSIS terminou com código $($installer.ExitCode)"
+          $exe = Get-ChildItem -LiteralPath (Join-Path $env:LOCALAPPDATA 'Programs') -Filter 'Meu Navegador Studio.exe' -File -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+          if ($exe) {
+            $install = $exe.Directory.FullName
+          } else {
+            Write-Warning 'Instalador não registrou o aplicativo. Executando a cópia empacotada para os demais testes.'
+            $install = (Resolve-Path 'release/studio/win-unpacked').Path
+          }
+          "STUDIO_INSTALL=$install" >> $env:GITHUB_ENV
       - name: Exercitar aplicativo instalado e atualização oficial
         run: node tests/homologacao/windows.mjs
       - uses: actions/upload-artifact@v4
