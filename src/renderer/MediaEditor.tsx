@@ -3,7 +3,7 @@ import {useEffect,useState,useImperativeHandle,type Ref} from 'react';
 import {mediaKinds,nativeMedia,type MediaPolicy} from '../shared/media';
 import type {ProfileView} from '../shared/profiles';
 
-export function MediaEditor({profile,done,workingChanged,draft}:{draft?:Ref<{read():MediaPolicy}>;profile:ProfileView;done(saved?:boolean):void;workingChanged(value:boolean):void}) {
+export function MediaEditor({profile,done,workingChanged,draft}:{draft?:Ref<{read():MediaPolicy;apply(value:MediaPolicy):void}>;profile:ProfileView;done(saved?:boolean):void;workingChanged(value:boolean):void}) {
   const [policy,setPolicy]=useState<MediaPolicy|undefined>(profile.id?undefined:nativeMedia);
   const [working,setWorking]=useState(false),[message,setMessage]=useState('');
   const api=window.desktop.profiles;
@@ -13,7 +13,7 @@ export function MediaEditor({profile,done,workingChanged,draft}:{draft?:Ref<{rea
     api.getMedia(profile.id).then(v=>{if(current)setPolicy(v);},()=>{if(current)setMessage('Falha ao ler permissões.');});
     return ()=>{current=false;};
   },[api,profile.id]);
-  useImperativeHandle(draft,()=>({read:()=>policy??nativeMedia}));
+  useImperativeHandle(draft,()=>({read:()=>policy??nativeMedia,apply:setPolicy}));
   async function action(reset:boolean) {
     if(!policy)return;
     setWorking(true);workingChanged(true);setMessage('');

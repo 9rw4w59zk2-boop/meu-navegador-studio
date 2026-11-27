@@ -28,6 +28,11 @@ export function installNormalMock(version) {
   };
   window.desktop={
     profiles:api,
+    privacyPresetSources:{
+      async list(){return profiles.filter(p=>p.engine==='privacy160').map(({id,name})=>({id,name}));},
+      getIdentity:api.getIdentity,
+      async getMedia(){return {camera:'ask',microphone:'ask'};}
+    },
     advancedProfiles:{async list(){return[{id:'advanced-running',name:'Pesquisa 01',open:true}];},onChange(){return()=>{};}},
     workspace:{async current(){return mode;},async select(next){record('workspace.select',[next]);mode=next;modeListeners.forEach(listener=>listener(next));},onChange(listener){modeListeners.add(listener);return()=>modeListeners.delete(listener);},async running(){return{normal:profiles.filter(p=>p.open).length,advanced:1};}},
     async runtime(){return{app:version,electron:'45.4.1',chromium:'156.0.8078.100',privacy160:'160.0.8176.0',node:'24.0.0',generatorLimits:{cpu:[1,2,4,8,16],memory:[1,2,4,8,16,32]}};},

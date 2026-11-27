@@ -99,7 +99,7 @@ try{
     },{site:`http://127.0.0.1:${server.address().port}/`,publicIp:report.publicIpEnabled});
     const created=await page.evaluate(async site=>window.desktop.advanced.call('criarEmMassa',[{
       quantidade:10,nomeBase:'Ensaio local',comecarDe:1,modoProxy:'nenhum',tipoProxy:'http',etiqueta:'QA-041',
-      sistema:'windows',site,abrirAoCriar:true,tempoAberto:{modo:'sem-limite',minutos:10,de:5,ate:15},
+      sistema:'windows',site,site2:site+'segunda',abrirAoCriar:true,tempoAberto:{modo:'sem-limite',minutos:10,de:5,ate:15},
       recarregar:{modo:'sem-limite',minutos:10,de:5,ate:15},cookies:'desligado'
     }]),`http://127.0.0.1:${server.address().port}/`);
     report.created=created.feitos;
@@ -123,6 +123,17 @@ try{
     assert.equal(complete.open,10,'Os dez perfis não permaneceram abertos.');
     assert.equal(complete.profiles.filter(p=>p.status==='ok').length,10);
     assert.ok(requests.filter(r=>r.path==='/executado').length>=10);
+    const slot=await page.evaluate(async()=> (await window.desktop.advanced.call('estado',[])).navegadores[0].slot);
+    const tabs=()=>page.evaluate(slot=>window.desktop.advanced.call('abasNavegador',[slot]),slot);
+    const openedTabs=await tabs();
+    const second=openedTabs.find(tab=>tab.url.endsWith('/segunda'));
+    const first=openedTabs.find(tab=>tab.url===`http://127.0.0.1:${server.address().port}/`);
+    assert.ok(first && second,'As duas páginas locais precisam estar abertas.');
+    for(const tab of [second,first]){
+      await page.evaluate(([slot,index])=>window.desktop.advanced.call('escolherAba',[slot,index]),[slot,tab.indice]);
+      assert.equal((await tabs()).find(item=>item.ativa)?.url,tab.url);
+    }
+    report.tabsVerified=true;
     const nativeStart=await windowsBrowsers(catalog);
     report.windowsStart=nativeStart;
     assert.ok(nativeStart.every(p=>p.keepActive),'Política nativa de segundo plano ausente.');

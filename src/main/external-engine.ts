@@ -222,6 +222,7 @@ export class ExternalEngine {
     const nativeList = langs.length ? ['--lang=' + (uiLocale ?? langs[0]), '--accept-lang=' + langs.join(',')] : [];
     const restrictions = profileSettings?.restrictions ?? [];
     const apiArgs: string[] = [];
+    if (manual?.referenceTimeZone) apiArgs.push('--gp-utc='+manual.referenceTimeZone);
     if (restrictions.includes('canvasReadback')) apiArgs.push('--gp-block-canvas-readback');
     if (restrictions.includes('webgl2')) apiArgs.push('--disable-webgl2');
     const disabledFeatures = [];
@@ -509,7 +510,6 @@ export class ExternalEngine {
       const blocks=[...(media.camera==='block'?['VideoCapture','blocked']:[]),...(media.microphone==='block'?['AudioCapture','blocked']:[])];
       if(blocks.length)args.push('--force-fieldtrials=PermissionsKillSwitch/Profile/','--force-fieldtrial-params=PermissionsKillSwitch.Profile:'+blocks.join('/'));
       const features=[];
-      if(zone)args.push('--gp-utc='+zone);
       if(lang)features.push('Privacy160ContentLocale:name/'+lang);
       // launchOptions already emitted the layout trial and its window size.
       if(features.length){
@@ -743,7 +743,7 @@ export class ExternalEngine {
         await this.regionFromRoute(id,meta.requested,entry.bridge) : undefined;
       const effective=region && meta.requested.mode==='manual' ? {...meta.requested,
         languages:meta.requested.languages.length || !region.locale ? meta.requested.languages : [region.locale],
-        referenceTimeZone:region.zone??meta.requested.referenceTimeZone} : meta.requested;
+        referenceTimeZone:meta.requested.referenceTimeZone??region.zone??null} : meta.requested;
       if(effective.mode==='manual' && effective.languages.length)
         await this.initializeNativeLanguages(folder, route, effective);
       if(region && meta.requested.mode==='manual' && meta.requested.ipRegion) meta.ipRegion={

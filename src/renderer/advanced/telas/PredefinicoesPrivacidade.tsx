@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Configuracoes } from '../../../shared/advanced/types'
 import {
   AJUSTES_REFORCADOS, AJUSTES_DESLIGADOS, validarAjustesPrivacidade,
@@ -6,7 +6,10 @@ import {
 } from '../../../shared/advanced/privacidade'
 import { confirmar } from '../confirmar'
 
-const CAMPOS: { [K in keyof AjustesPrivacidade]: { titulo: string, dica: string, opcoes: { value: AjustesPrivacidade[K], label: string }[] } } = {
+import { cpuLimits, memoryLimits, optionalFontFamilies, fallbackFamilies, validateIdentity } from '../../../shared/identity'
+
+type Campo = 'canvas'|'audio'|'webglImage'|'webglMetadata'|'fontes'|'graficos'|'dnt'|'cookiesTerceiros'|'redeLocal'|'rtc'|'localizacao'|'hardware'
+const CAMPOS: { [K in Campo]: { titulo: string, dica: string, opcoes: { value: AjustesPrivacidade[K], label: string }[] } } = {
   canvas: { titulo: 'Canvas 2D', dica: 'Noise altera leituras/exportações; Block impede algumas leituras.', opcoes: [
     {value:'noise',label:'Noise'}, {value:'off',label:'Off (nativo)'}, {value:'block',label:'Block'}] },
   audio: { titulo: 'AudioContext', dica: 'Noise atua em áudio offline e leituras; Block restringe áudio offline.', opcoes: [
@@ -35,7 +38,7 @@ const CAMPOS: { [K in keyof AjustesPrivacidade]: { titulo: string, dica: string,
 }
 
 export const RESUMO_PRIVACIDADE = (ajustes: AjustesPrivacidade) =>
-  `Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware} · Rede local: ${ajustes.redeLocal==='block'?'Bloquear':'Padrão'} · WebRTC: ${CAMPOS.rtc.opcoes.find(o=>o.value===(ajustes.rtc??'route'))?.label} · Localização: ${CAMPOS.localizacao.opcoes.find(o=>o.value===(ajustes.localizacao??'native'))?.label}`
+  ajustes.identidadeNormal ? 'Identidade copiada do Normal · '+ajustes.identidadeNormal.mode : `Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware} · Rede local: ${ajustes.redeLocal==='block'?'Bloquear':'Padrão'} · WebRTC: ${CAMPOS.rtc.opcoes.find(o=>o.value===(ajustes.rtc??'route'))?.label} · Localização: ${CAMPOS.localizacao.opcoes.find(o=>o.value===(ajustes.localizacao??'native'))?.label}`
 
 export function PredefinicoesPrivacidade({ cfg, salvar }: {
   cfg: Pick<Configuracoes,'predefinicoesPrivacidade'|'predefinicaoPrivacidadePadrao'>
@@ -48,7 +51,32 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
   const [ajustes, setAjustes] = useState<AjustesPrivacidade>({...AJUSTES_REFORCADOS})
   const [aviso, setAviso] = useState('')
   const [salvando, setSalvando] = useState(false)
+  const [perfisNormais, setPerfisNormais] = useState<{id:string;name:string}[]>([])
+  const [perfilNormalSelecionado, setPerfilNormalSelecionado] = useState('')
+  const [carregandoNormal, setCarregandoNormal] = useState(false)
+  useEffect(() => {
+    if (idEditando === null) return
+    let ativo=true
+    void window.desktop.privacyPresetSources.list()
+      .then(perfis => {if(ativo)setPerfisNormais(perfis)})
+      .catch(()=>{if(ativo)setAviso('Não consegui listar os perfis Normais. Confira o catálogo Normal.')})
+    return ()=>{ativo=false}
+  },[idEditando])
+  const copiarNormal = async () => {
+    if (!perfilNormalSelecionado) {setAviso('Selecione o perfil configurado no Normal.');return}
+    setCarregandoNormal(true)
+    try {
+      const source=window.desktop.privacyPresetSources
+      const [identity,midiaNormal]=await Promise.all([source.getIdentity(perfilNormalSelecionado),source.getMedia(perfilNormalSelecionado)])
+      const original=validateIdentity(identity)
+      // Não copia credenciais, cookies ou dados de sites. Só a configuração de identidade.
+      setAjustes(a=>({...a,identidadeNormal:original,midiaNormal}))
+      setAviso('Configuração completa do Normal copiada. Salve a predefinição para usá-la na Criação do Avançado.')
+    } catch(e) {setAviso('Falha ao copiar configuração: '+(e instanceof Error?e.message:String(e)))}
+    finally {setCarregandoNormal(false)}
+  }
   const editar = (item?: PredefinicaoPrivacidade) => {
+    setPerfilNormalSelecionado('')
     setIdEditando(item?.id ?? '')
     setNome(item?.nome ?? '')
     setAjustes(validarAjustesPrivacidade(item?.ajustes ?? AJUSTES_REFORCADOS))
@@ -91,7 +119,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
     <h2>Minhas predefinições de privacidade</h2>
     <p className="dica">Crie uma configuração com seu nome e escolha cada controle. Depois, selecione-a como padrão para novos perfis ou escolha outra na aba Criação. Não altera perfis existentes.</p>
     <label className="campo">Usar por padrão nas próximas criações do Avançado
-      <select aria-label="Predefinição padrão de privacidade" value={padrao} disabled={salvando}
+      <select aria-label="Predefinição padrão de privacidade" value={padrao} disabled={salvando||carregandoNormal}
         onChange={event=>void salvar({predefinicaoPrivacidadePadrao:event.target.value})}>
         <option value="anonimo">Privacidade reforçada (atual)</option>
         <option value="padrao">Padrão do Chromium</option>
@@ -102,9 +130,9 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       <div className="linha" style={{flexWrap:'wrap'}}>
         <strong>{item.nome}</strong>{padrao===item.id && <span className="selo ok">Padrão</span>}
         <span className="espaco" />
-        <button className="btn pequeno" disabled={salvando} onClick={()=>editar(item)}>Editar</button>
+        <button className="btn pequeno" disabled={salvando||carregandoNormal} onClick={()=>editar(item)}>Editar</button>
         <button className="btn pequeno" disabled={salvando||padrao===item.id} onClick={()=>void salvar({predefinicaoPrivacidadePadrao:item.id})}>Tornar padrão</button>
-        <button className="btn pequeno perigo" disabled={salvando} onClick={()=>void remover(item)}>Excluir</button>
+        <button className="btn pequeno perigo" disabled={salvando||carregandoNormal} onClick={()=>void remover(item)}>Excluir</button>
       </div>
       <span className="dica">{RESUMO_PRIVACIDADE(item.ajustes)}</span>
     </div>)}
@@ -113,23 +141,97 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       <label className="campo">Nome da configuração
         <input value={nome} maxLength={80} placeholder="Ex.: Meu padrão de perfis" onChange={event=>setNome(event.target.value)} />
       </label>
+      <div className="painel" style={{gap:8}}>
+        <h3>Copiar configuração completa do Normal</h3>
+        <p className="dica">Crie um perfil no modo Normal e configure todos os controles que desejar. Selecione-o aqui para copiar a identidade e as políticas de câmera e microfone. Cookies, proxy e permissões concedidas a sites ficam no perfil de origem.</p>
+        <div className="linha" style={{flexWrap:'wrap'}}>
+          <select aria-label="Perfil Normal de origem" value={perfilNormalSelecionado} disabled={carregandoNormal||salvando} onChange={e=>setPerfilNormalSelecionado(e.target.value)}>
+            <option value="">Escolher perfil Normal</option>
+            {perfisNormais.map(perfil=><option key={perfil.id} value={perfil.id}>{perfil.name}</option>)}
+          </select>
+          <button className="btn pequeno" disabled={!perfilNormalSelecionado||carregandoNormal||salvando} onClick={()=>void copiarNormal()}>{carregandoNormal?'Lendo…':'Copiar todos os controles'}</button>
+        </div>
+        {ajustes.identidadeNormal && <div className="opcao">
+          <strong>Configuração completa copiada</strong>
+          <span className="dica">Modo: {ajustes.identidadeNormal.mode} · salva nesta predefinição; confira o resultado no Inspector após abrir o perfil.</span>
+          <button className="btn pequeno" disabled={salvando||carregandoNormal} onClick={()=>setAjustes(a=>({...a,identidadeNormal:undefined,midiaNormal:undefined}))}>Remover cópia e editar controles desta tela</button>
+        </div>}
+      </div>
+      <div style={{display:ajustes.identidadeNormal?'none':'contents'}}>
       <div className="linha" style={{flexWrap:'wrap'}}>
         <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_DESLIGADOS,canvas:'noise',audio:'noise',webglImage:'noise'})}>Noise onde suportado</button>
         <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_REFORCADOS,webglMetadata:'mask',hardware:'on'})}>Tudo On (proteções disponíveis)</button>
         <button className="btn pequeno" onClick={()=>setAjustes({...AJUSTES_DESLIGADOS})}>Tudo Off</button>
       </div>
       <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
-        {(Object.keys(CAMPOS) as (keyof AjustesPrivacidade)[]).map(chave=><label className="campo" key={chave}>
+        {(Object.keys(CAMPOS) as Campo[]).map(chave=><label className="campo" key={chave}>
           {CAMPOS[chave].titulo}
-          <select value={ajustes[chave]} onChange={event=>setAjustes(valor=>({...valor,[chave]:event.target.value}))}>
+          <select value={ajustes[chave]} onChange={event=>setAjustes(valor=>({...valor,[chave]:event.target.value,...(chave==='fontes' && event.target.value==='off'?{fontesExtras:undefined}:{})}))}>
             {CAMPOS[chave].opcoes.map(item=><option value={item.value} key={item.value}>{item.label}</option>)}
           </select>
           <span className="dica">{CAMPOS[chave].dica}</span>
         </label>)}
       </div>
+        <h3>Hardware e janela</h3>
+        <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
+          <label className="campo">CPU divulgada
+            <select value={ajustes.cpu??''} onChange={e=>setAjustes(a=>({...a,cpu:e.target.value?Number(e.target.value):undefined}))}>
+              <option value="">Nativa / proteção geral</option>{cpuLimits.map(n=><option key={n} value={n}>{n} processadores lógicos (limite)</option>)}
+            </select>
+          </label>
+          <label className="campo">RAM divulgada
+            <select value={ajustes.memoria??''} onChange={e=>setAjustes(a=>({...a,memoria:e.target.value?Number(e.target.value):undefined}))}>
+              <option value="">Nativa / proteção geral</option>{memoryLimits.map(n=><option key={n} value={n}>{n} GiB (limite)</option>)}
+            </select>
+          </label>
+          <label className="campo">Tamanho inicial da janela (DIP)
+            <input placeholder="Automático · ex.: 1280x720" value={ajustes.janela??''}
+              onChange={e=>setAjustes(a=>({...a,janela:e.target.value||undefined}))}/>
+            <span className="dica">Ajusta a janela, não o monitor físico.</span>
+          </label>
+        </div>
+        <h3>Idioma, fuso e fontes</h3>
+        <p className="dica">Client Rects usa a geometria nativa para seleção e edição de texto no Windows.</p>
+        <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
+          <label className="campo">Idiomas de conteúdo
+            <input placeholder="Automático · ex.: pt-BR, en-US" value={(ajustes.idiomas??[]).join(', ')}
+              onChange={e=>setAjustes(a=>({...a,idiomas:e.target.value ? e.target.value.split(',').map(v=>v.trim()) : undefined}))}/>
+          </label>
+          <label className="campo">Fuso IANA
+            <input placeholder="Automático · ex.: America/Sao_Paulo" value={ajustes.fuso??''}
+              onChange={e=>setAjustes(a=>({...a,fuso:e.target.value||undefined}))}/>
+          </label>
+          <label className="campo">Família sans-serif
+            <select value={ajustes.fonteSans??''} onChange={e=>setAjustes(a=>({...a,fonteSans:e.target.value as AjustesPrivacidade['fonteSans']||undefined}))}>
+              <option value="">Automática</option>{fallbackFamilies.map(f=><option key={f}>{f}</option>)}
+            </select>
+          </label>
+        </div>
+        {ajustes.fontes==='on' && <fieldset><legend>Famílias adicionais na lista reduzida</legend>
+          {optionalFontFamilies.map(f=><label key={f} style={{marginRight:12}}><input type="checkbox"
+            checked={!!ajustes.fontesExtras?.includes(f)} onChange={e=>setAjustes(a=>({...a,fontesExtras:e.target.checked?[...(a.fontesExtras??[]),f]:(a.fontesExtras??[]).filter(n=>n!==f)}))}/>{f}</label>)}
+        </fieldset>}
+        <h3>Dispositivos de teste</h3>
+        <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
+          <label className="campo">Câmeras sintéticas
+            <select value={ajustes.cameras??''} onChange={e=>setAjustes(a=>({...a,cameras:e.target.value?Number(e.target.value):undefined,
+              ...(e.target.value?{}:{audioEntradas:undefined,audioSaidas:undefined})}))}>
+              <option value="">Dispositivos reais</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} câmera(s) de teste</option>)}
+            </select>
+          </label>
+          {ajustes.cameras && <>
+            <label className="campo">Entradas de áudio sintéticas<select value={ajustes.audioEntradas??3} onChange={e=>setAjustes(a=>({...a,audioEntradas:Number(e.target.value)}))}>
+              {Array.from({length:11},(_,i)=><option key={i}>{i}</option>)}
+            </select></label>
+            <label className="campo">Saídas de áudio sintéticas<select value={ajustes.audioSaidas??3} onChange={e=>setAjustes(a=>({...a,audioSaidas:Number(e.target.value)}))}>
+              {Array.from({length:11},(_,i)=><option key={i}>{i}</option>)}
+            </select></label>
+          </>}
+        </div>
+      </div>
       <div className="linha" style={{justifyContent:'flex-end'}}>
-        <button className="btn" disabled={salvando} onClick={()=>setIdEditando(null)}>Cancelar</button>
-        <button className="btn primario" disabled={salvando||!nome.trim()} onClick={()=>void guardar()}>{salvando?'Salvando…':'Salvar minha predefinição'}</button>
+        <button className="btn" disabled={salvando||carregandoNormal} onClick={()=>setIdEditando(null)}>Cancelar</button>
+        <button className="btn primario" disabled={salvando||carregandoNormal||!nome.trim()} onClick={()=>void guardar()}>{salvando?'Salvando…':'Salvar minha predefinição'}</button>
       </div>
     </div>}
     {aviso && <p role="status" className="dica">{aviso}</p>}

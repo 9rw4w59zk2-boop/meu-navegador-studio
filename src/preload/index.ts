@@ -94,6 +94,14 @@ const desktop: Desktop = {
   studio: {qaDisplays:()=>ipcRenderer.invoke('studio:qaDisplays'),qaList:()=>ipcRenderer.invoke('studio:qaList'),qaOpen:(count,display,seconds)=>ipcRenderer.invoke('studio:qaOpen',count,display,seconds),qaClose:()=>ipcRenderer.invoke('studio:qaClose'),qaFocus:id=>ipcRenderer.invoke('studio:qaFocus',id),qaCapture:id=>ipcRenderer.invoke('studio:qaCapture',id),generatePrompt:(port,description,kind,model)=>ipcRenderer.invoke('studio:generatePrompt',port,description,kind,model),configureComfy:(origin,token)=>ipcRenderer.invoke('studio:configureComfy',origin,token),obsCommand:(password,action,target)=>ipcRenderer.invoke('studio:obsCommand',password,action,target),vpsStatus:(origin,name,password)=>ipcRenderer.invoke('studio:vpsStatus',origin,name,password),composePrompt:(kind,description,style,details)=>ipcRenderer.invoke('studio:composePrompt',kind,description,style,details),remoteDesktop:host=>ipcRenderer.invoke('studio:remoteDesktop',host),updateStatus:()=>ipcRenderer.invoke('studio:updateStatus'),updateCheck:()=>ipcRenderer.invoke('studio:updateCheck'),updateDownload:()=>ipcRenderer.invoke('studio:updateDownload'),updateInstall:()=>ipcRenderer.invoke('studio:updateInstall'),obsStatus:password=>ipcRenderer.invoke('studio:obsStatus',password),gallery:()=>ipcRenderer.invoke('studio:gallery'),openGallery:()=>ipcRenderer.invoke('studio:openGallery'),saveToGallery:(port,id,index)=>ipcRenderer.invoke('studio:saveToGallery',port,id,index),hardware:()=>ipcRenderer.invoke('studio:hardware'),comfyStatus:port=>ipcRenderer.invoke('studio:comfyStatus',port),importWorkflow:()=>ipcRenderer.invoke('studio:importWorkflow'),submitWorkflow:(port,json)=>ipcRenderer.invoke('studio:submitWorkflow',port,json),jobStatus:(port,id)=>ipcRenderer.invoke('studio:jobStatus',port,id),saveOutput:(port,id,index)=>ipcRenderer.invoke('studio:saveOutput',port,id,index)},
   checkFingerprintCatalog:engine=>ipcRenderer.invoke('catalog:measure',engine),
   profiles: profileAPI('profiles'),
+  privacyPresetSources: {
+    list: async () => {
+      const profiles = await profileAPI('profiles').list();
+      return profiles.filter(profile => profile.engine === 'privacy160').map(({id,name}) => ({id,name}));
+    },
+    getIdentity: id => ipcRenderer.invoke('profiles:getIdentity', id),
+    getMedia: id => ipcRenderer.invoke('profiles:getMedia', id)
+  },
   advancedProfiles: profileAPI('advanced-profiles'),
 
   runtime: () => ipcRenderer.invoke(channels.runtime),

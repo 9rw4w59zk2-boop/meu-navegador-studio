@@ -1,9 +1,24 @@
 /** Predefinições editáveis de privacidade para a criação de perfis do modo Avançado.
  * Os valores representam exclusivamente recursos implementados pelo Chromium 160.
  */
-import { validateIdentity, type IdentitySettings } from '../identity'
+import { mediaPolicy, type MediaPolicy } from '../media'
+import { assertRouteCompatible, validateIdentity, type FallbackFamily, type OptionalFontFamily, type IdentitySettings } from '../identity'
 
-export interface AjustesPrivacidade {
+interface ControlesAdicionais {
+  cpu?: number
+  memoria?: number
+  janela?: string
+  idiomas?: string[]
+  fuso?: string
+  fonteSans?: FallbackFamily
+  fontesExtras?: OptionalFontFamily[]
+  cameras?: number
+  audioEntradas?: number
+  audioSaidas?: number
+}
+export interface AjustesPrivacidade extends ControlesAdicionais {
+  identidadeNormal?: IdentitySettings
+  midiaNormal?: MediaPolicy
   canvas: 'noise' | 'off' | 'block'
   audio: 'noise' | 'off' | 'block'
   webglImage: 'noise' | 'off'
@@ -33,7 +48,7 @@ export const AJUSTES_DESLIGADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   fontes: 'off', graficos: 'off', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 
-const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K][] } = {
+const OPÇÕES: { [K in Exclude<keyof AjustesPrivacidade, 'identidadeNormal' | 'midiaNormal' | keyof ControlesAdicionais>]: readonly AjustesPrivacidade[K][] } = {
   canvas: ['noise', 'off', 'block'],
   audio: ['noise', 'off', 'block'],
   webglImage: ['noise', 'off'],
@@ -50,11 +65,18 @@ const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K
 export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
-  const dados: Record<string, unknown> = { dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
-  if (Object.keys(dados).length !== Object.keys(OPÇÕES).length ||
+  const { identidadeNormal, midiaNormal, ...dados }: Record<string, unknown> = { dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
+  const adicionais = ['cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
+  if (Object.keys(dados).some(key => !Object.hasOwn(OPÇÕES,key) && !adicionais.includes(key)) ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
-  return dados as unknown as AjustesPrivacidade
+  const base = dados as unknown as AjustesPrivacidade
+  converterControles(base, base.rtc === 'proxyOnly')
+  if (identidadeNormal === undefined) {
+    if (midiaNormal !== undefined) throw Error('As permissões copiadas exigem uma identidade de origem.')
+    return base
+  }
+  return { ...base, identidadeNormal: validateIdentity(identidadeNormal), ...(midiaNormal === undefined ? {} : {midiaNormal:mediaPolicy(midiaNormal)}) }
 }
 
 export function validarPredefinicoesPrivacidade(entrada: unknown): PredefinicaoPrivacidade[] {
@@ -79,12 +101,20 @@ export function validarPredefinicoesPrivacidade(entrada: unknown): PredefinicaoP
 /** Aplica controles escolhidos ao motor real, sem prometer recursos que ele não oferece. */
 export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: boolean): IdentitySettings {
   const ajustes = validarAjustesPrivacidade(entrada)
+  if (ajustes.identidadeNormal) {
+    assertRouteCompatible(ajustes.identidadeNormal, comProxy)
+    return ajustes.identidadeNormal
+  }
+  return converterControles(ajustes, comProxy)
+}
+
+function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): IdentitySettings {
   // Todos os controles em Off equivalem ao padrão nativo quando não há proxy.
   // O validador rejeita um modo manual sem nenhuma preferência ativa.
   if (comProxy && ['default','default_public_interface_only','default_public_and_private_interfaces'].includes(ajustes.rtc))
     throw new Error('Esta política WebRTC exige uma rota sem proxy.')
   if (!comProxy && ajustes.rtc === 'proxyOnly') throw new Error('WebRTC Somente proxy exige uma rota configurada.')
-  if (!comProxy && Object.entries(ajustes).every(([key, value]) => value === AJUSTES_DESLIGADOS[key as keyof AjustesPrivacidade]))
+  if (!comProxy && Object.entries(ajustes).every(([key, value]) => value === undefined || value === AJUSTES_DESLIGADOS[key as keyof AjustesPrivacidade]))
     return validateIdentity({ version: 1, mode: 'automatic' })
   const noise: ('canvas' | 'audio' | 'webglExport')[] = []
   const restrictions: ('canvasReadback' | 'offlineAudio' | 'webgpu')[] = []
@@ -97,8 +127,20 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
   const individualNoise: ('canvas' | 'audio')[] = []
   if (noise.includes('canvas')) individualNoise.push('canvas')
   if (noise.includes('audio')) individualNoise.push('audio')
+  if (ajustes.fontesExtras !== undefined && !Array.isArray(ajustes.fontesExtras)) throw Error('Lista de fontes inválida.')
+  if (ajustes.fontesExtras?.length && ajustes.fontes !== 'on') throw Error('Ative fontes reduzidas para escolher famílias adicionais.')
+  if ((ajustes.audioEntradas !== undefined || ajustes.audioSaidas !== undefined) && !ajustes.cameras)
+    throw Error('Escolha as câmeras sintéticas antes de configurar entradas e saídas de áudio.')
+  const hardware = ajustes.cpu !== undefined || ajustes.memoria !== undefined
+    ? {cpu:ajustes.cpu ?? (ajustes.hardware === 'on' ? 2 : null),memory:ajustes.memoria ?? (ajustes.hardware === 'on' ? 2 : null)}
+    : ajustes.hardware === 'on' ? 'restricted' : undefined
   return validateIdentity({
-    version: 1, mode: 'manual', languages: [], referenceTimeZone: null,
+    version: 1, mode: 'manual', languages: ajustes.idiomas ?? [], referenceTimeZone: ajustes.fuso ?? null,
+    ...(ajustes.janela !== undefined ? {display:{size:ajustes.janela,scale:null,screen:'monitor'}} : {}),
+    ...(ajustes.fonteSans !== undefined ? {sansFamily:ajustes.fonteSans} : {}),
+    ...(ajustes.fontesExtras?.length ? {extraFonts:ajustes.fontesExtras} : {}),
+    ...(ajustes.cameras !== undefined ? {virtualCameras:ajustes.cameras,virtualAudio:{inputs:ajustes.audioEntradas??3,outputs:ajustes.audioSaidas??3}} : {}),
+
     webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,
     ...(ajustes.dnt==='send'?{dnt:true}:{}),
     ...(ajustes.cookiesTerceiros==='block'?{blockThirdPartyCookies:true}:{}),
@@ -110,6 +152,6 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
     ...(ajustes.webglMetadata === 'mask' ? { maskWebgl: true } : {}),
     ...(ajustes.fontes === 'on' ? { fonts: 'reduced' } : {}),
     ...(ajustes.graficos === 'on' ? { graphics: 'reduced' } : {}),
-    ...(ajustes.hardware === 'on' ? { hardware: 'restricted' } : {})
+    ...(hardware ? { hardware } : {})
   })
 }

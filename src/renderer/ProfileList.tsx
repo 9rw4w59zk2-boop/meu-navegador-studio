@@ -50,7 +50,7 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
   const [form, setForm] = useState<Settings>(profile ?? {...blank,engine:'privacy160'});
   const identityDraft=useRef<{read():IdentitySettings}>(null);
   const electronIdentityDraft=useRef<{read():IdentitySettings}>(null);
-  const mediaDraft=useRef<{read():MediaPolicy}>(null);
+  const mediaDraft=useRef<{read():MediaPolicy;apply(value:MediaPolicy):void}>(null);
   const proxyDraft=useRef<{read():ProxyDraft}>(null);
   const [draftRoute,setDraftRoute]=useState(false);
   const [sharedLock,setSharedLock]=useState(false);
@@ -251,7 +251,7 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
         </Card></>}
       {!external && ['Hardware e Fingerprint','Extensões e Cookies','Outros'].includes(tab) && <p className="hint">Esta seção exige um perfil Chromium 160.</p>}
       {(profile?[view.engine]:['electron','privacy160'] as const).map(engine=><div key={engine} hidden={!identityTab||engine!==view.engine} data-draft="identity">
-        <IdentityEditor catalogLimits={!profile&&external&&engine==='privacy160'&&catalog?.mode==='manual'?manualFields?.limits:undefined} draft={profile?undefined:engine==='privacy160'?identityDraft:electronIdentityDraft}
+        <IdentityEditor applyMedia={value=>mediaDraft.current?.apply(value)} catalogLimits={!profile&&external&&engine==='privacy160'&&catalog?.mode==='manual'?manualFields?.limits:undefined} draft={profile?undefined:engine==='privacy160'?identityDraft:electronIdentityDraft}
           proxied={profile?!!profile.proxy:draftRoute} tab={engine===view.engine?tab:'Geral'} installedVersion={engine==='privacy160'?runtime?.privacy160:runtime?.chromium}
           generatorLimits={runtime?.generatorLimits} profile={engine===view.engine?view:{...view,engine}} done={saved=>finish('identity',saved)} workingChanged={setSaving}/></div>)}
       {(external||!profile) && <div hidden={!external || tab!=='Privacidade e Rede'} data-draft="media"><More label="Câmera e microfone">

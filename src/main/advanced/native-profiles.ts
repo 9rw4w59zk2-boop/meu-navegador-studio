@@ -51,7 +51,7 @@ export async function criarPerfil(nome:string,options:{sistema:string;etiqueta?:
   const r=runtime();if(r.store.workspace!=='advanced')throw Error('Catálogo incorreto.');
   const draft=proxyDraft(options.proxy);
   try{return await r.profiles.createConfigured({name:nome,group:options.etiqueta?.trim()||'Avançado',tags:options.etiqueta??'',home:'',engine:'privacy160'},
-    {identity:regionalIdentity(identity,options.region,!!options.proxy),catalog:options.catalog,proxy:draft,sharedLock:false},parentWindow());}finally{if(typeof draft.auth==='object')r.profiles.paste.discard(draft.auth.ticket);}
+    {identity:regionalIdentity(identity,options.region,!!options.proxy),catalog:options.catalog,media:options.privacidade==='personalizada'?options.ajustesPrivacidade?.midiaNormal:undefined,proxy:draft,sharedLock:false},parentWindow());}finally{if(typeof draft.auth==='object')r.profiles.paste.discard(draft.auth.ticket);}
 }
 export async function trocarProxyDoPerfil(id:string,proxy:Proxy|null) {
   owned(id);const r=runtime(),draft=proxyDraft(proxy);

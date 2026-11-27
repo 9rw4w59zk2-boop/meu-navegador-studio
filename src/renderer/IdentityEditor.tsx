@@ -33,7 +33,7 @@ function resolveNoise(active: NoiseSurface[], previous: NoiseSettings): NoiseSet
   };
 }
 
-export function IdentityEditor({ profile, done, workingChanged,installedVersion,generatorLimits,catalogLimits,tab, draft, proxied=!!profile.proxy }: { catalogLimits?:import('../shared/fingerprint-pool').DisclosurePair; draft?:Ref<{read():IdentitySettings}>; proxied?:boolean; tab:EditorTab; installedVersion?:string|null; generatorLimits?:Runtime['generatorLimits']; profile: ProfileView; done(saved?:boolean): void; workingChanged(value:boolean): void }) {
+export function IdentityEditor({ profile, done, workingChanged,applyMedia,installedVersion,generatorLimits,catalogLimits,tab, draft, proxied=!!profile.proxy }: { applyMedia?:(policy:import('../shared/media').MediaPolicy)=>void; catalogLimits?:import('../shared/fingerprint-pool').DisclosurePair; draft?:Ref<{read():IdentitySettings}>; proxied?:boolean; tab:EditorTab; installedVersion?:string|null; generatorLimits?:Runtime['generatorLimits']; profile: ProfileView; done(saved?:boolean): void; workingChanged(value:boolean): void }) {
   const [selectedMode, setMode] = useState<IdentitySettings['mode']>('automatic');
   const [uiLanguage,setUiLanguage]=useState<''|'fr'|'en-US'>('');
   const [scriptFonts,setScriptFonts]=useState(false);
@@ -98,6 +98,15 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
   function applyPrivacyPreset(preset:PredefinicaoPrivacidade) {
     try {
       const requested=identidadeDaPredefinicao(preset.ajustes,proxied);
+      if (preset.ajustes.identidadeNormal) {
+        selectMode(requested.mode);
+        if (requested.mode === 'manual') restoreManual(requested);
+        if (preset.ajustes.midiaNormal) applyMedia?.(preset.ajustes.midiaNormal);
+        setGraphicsPreset(requested.graphicsPreset);
+        setLocalWebgl(requested.localWebgl);
+        setPresetNotice('Identidade aplicada ao formulário: '+preset.nome+'.');
+        return;
+      }
       const policy=requested.mode==='manual'?requested:undefined;
       setMode('manual');
       setNoise(policy?.noise??[]);setSavedNoise(policy??{});
@@ -109,6 +118,15 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
       setMaskWebgl(!!policy?.maskWebgl);setLabels(undefined);setLocalWebgl(undefined);
       setReduceFonts(!!policy?.fonts);setExtraFonts([]);
       setLimits(hardwareLimits(policy?.hardware));
+      if (policy?.display) setDisplay(policy.display);
+      if (policy?.languages.length) setLanguages(policy.languages.join(', '));
+      if (policy?.referenceTimeZone) setZone(policy.referenceTimeZone);
+      if (policy?.sansFamily) setSansFamily(policy.sansFamily);
+      if (policy?.extraFonts) setExtraFonts(policy.extraFonts);
+      if (policy?.virtualCameras) {
+        setVirtualCameras(policy.virtualCameras);
+        setVirtualAudio(policy.virtualAudio ?? {inputs:3,outputs:3});
+      }
       setPresetNotice('Predefinição aplicada ao formulário: '+preset.nome+'. Você pode ajustar antes de criar.');
     }catch(e){setPresetNotice(e instanceof Error?e.message:'Falha ao aplicar a predefinição.');}
   }

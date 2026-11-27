@@ -121,7 +121,8 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
           assert.equal(await Promise.race([exited.then(()=>true),wait(15000,false,{ref:false})]),true,transportError?'O controle perdeu a conexão antes da saída confirmada.':'O Chromium de origem não confirmou a saída.');
         }finally{ws?.close();if(seed.exitCode===null)await nativeCommand(seed.pid,'close');}
       }else await nativeCommand(seed.pid,'close');
-      await exited;
+      const [code,signal]=await exited;
+      assert.equal(code,0,'Origem sintética Chromium 159 encerrou com '+(typeof code==='number'?'0x'+(code>>>0).toString(16):String(signal))+'. Verificação de migração interrompida antes de interpretar o NetLog.');
       seeding=false;
     }
     assert.equal((await readFile(join(source,'Last Version'),'utf8')).trim(),expected.version);

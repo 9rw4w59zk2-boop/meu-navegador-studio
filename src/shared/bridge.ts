@@ -20,6 +20,11 @@ export interface Desktop {
   studio: import('./studio').StudioAPI;
   workspace: import('./workspace').WorkspaceAPI;
   advanced: import('./workspace').AdvancedAPI;
+  privacyPresetSources: {
+    list(): Promise<{id:string; name:string}[]>;
+    getIdentity: ProfilesAPI['getIdentity'];
+    getMedia: ProfilesAPI['getMedia'];
+  };
   advancedProfiles: ProfilesAPI;
   advancedCompatibilityEngine: Desktop['compatibilityEngine'];
   profiles: ProfilesAPI;
