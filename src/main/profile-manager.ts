@@ -161,8 +161,12 @@ export class ProfileManager {
       let identity=validateIdentity(options.identity);
       if(receipt){
         identity=receipt.hardware
-          ?applyPoolHardware(identity,receipt.hardware,receipt.native,receipt.graphics)
+          ?applyPoolHardware(identity,receipt.hardware,receipt.native)
           :applyCatalogWindow(identity,receipt.windowSize);
+        // A catalog window size does not define screen dimensions. Keep any
+        // explicit presentation or launch preference already set by the user.
+        if(receipt.hardware && identity.mode==='manual' && !identity.display && !identity.launchFlags?.length)
+          identity=applyCatalogWindow(identity,receipt.windowSize);
       }
       const pin=settings.requiredChromium;
       if(pin){

@@ -1,4 +1,5 @@
-import {localNetworkPermissions} from './normal-preferences';
+import { readEndpointRecord, waitForProfileEndpoint } from './profile-endpoint';
+import {localNetworkPermissions,trackingPreferences} from './normal-preferences';
 import {useEngine} from './engine-usage';
 import {backgroundArguments,type ProfileLaunchOptions} from './background-policy';
 import {assertContextAvailable,contextUnavailableReason,BrowserUnavailableError,isBrowserUnavailableError,type BrowserUnavailableReason} from './automation-lifecycle';
@@ -23,7 +24,7 @@ import type {CookieFormat,ExtensionChange} from '../shared/profiles';
 import {cookieArchive,editableCookies,changeCookie,removeCookie} from './cookie-archive';
 import {readIpRegion} from './ip-region';
 import {randomUUID} from 'node:crypto';
-import {applyDns,applyDnt,applyProfilePreference} from './native-preferences';
+import {applyDns,applyProfilePreference,readCookieControls} from './native-preferences';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import { app, safeStorage } from 'electron';
@@ -32,7 +33,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdir, mkdtemp, rm, readFile, stat, readdir, writeFile, unlink } from 'node:fs/promises';
-import { createServer, isIP } from 'node:net';
+import { isIP } from 'node:net';
 import type { CookieScope, EngineState, Profile } from '../shared/profiles';
 import { hardwareLimits, type IdentitySettings } from '../shared/identity';
 import { observeRegion, sampleInstants, validateRegionalLocale, verifyRegion } from '../shared/regional';
@@ -51,6 +52,7 @@ import {keepChromiumAfterLaunchFailure,startupFailureDetail} from '../shared/sta
 
 export {primaryExecutable} from './primary-engine-path';
 let verifiedBundle='';
+const verifyingBundles=new Map<string,Promise<void>>();
 async function verifyBundledRuntime(binary:string){
   if(process.platform!=='win32')return;
   if(binary===legacyExecutable)return;
@@ -60,11 +62,17 @@ async function verifyBundledRuntime(binary:string){
   const stamps=await Promise.all(files.map(file=>stat(file,{bigint:true})));
   const key=files.join('/')+stamps.map(s=>[s.ino,s.size,s.mtimeNs].join(':')).join('/');
   if(key===verifiedBundle)return;
-  for(let i=0;i<files.length;i++){
-    const digest=createHash('sha256');for await(const chunk of createReadStream(files[i]))digest.update(chunk);
-    if(digest.digest('hex')!==bundledRelease.files[names[i] as keyof typeof bundledRelease.files])throw Error('Versão: componente do motor instalado diverge do pacote aprovado.');
-  }
-  verifiedBundle=key;
+  const pending=verifyingBundles.get(key);
+  if(pending)return pending;
+  const check=(async()=>{
+    for(let i=0;i<files.length;i++){
+      const digest=createHash('sha256');for await(const chunk of createReadStream(files[i]))digest.update(chunk);
+      if(digest.digest('hex')!==bundledRelease.files[names[i] as keyof typeof bundledRelease.files])throw Error('Versão: componente do motor instalado diverge do pacote aprovado.');
+    }
+    verifiedBundle=key;
+  })();
+  verifyingBundles.set(key,check);
+  try{await check;}finally{verifyingBundles.delete(key);}
 }
 const supportedVersion='160.0.8176.0';
 async function fileVersions(files:string[]):Promise<(string|null)[]> {
@@ -272,32 +280,6 @@ export class ExternalEngine {
         ...route, ...(manual?.launchFlags?.filter(arg=>arg!=='--restore-last-session') ?? []), ...rtcArgs, ...nativeList, ...hardwareArgs, ...windowArgs, ...apiArgs, ...featureArgs];
     return {args,binary,env,manual,display,langs};
   }
-  private async freeLoopbackPort(){
-    return await new Promise<number>((ok,fail)=>{
-      const server=createServer();
-      server.once('error',fail);
-      server.listen(0,'127.0.0.1',()=>{
-        const address=server.address();
-        if(!address||typeof address==='string'){server.close();fail(Error('Porta local indisponível.'));return;}
-        const port=address.port;
-        server.close(error=>error?fail(error):ok(port));
-      });
-    });
-  }
-  private async waitForCdp(port:number,child:ChildProcess,timeoutMs=120000){
-    const deadline=Date.now()+timeoutMs;
-    let last:unknown;
-    while(Date.now()<deadline){
-      if(child.exitCode!==null)throw Error('O Chromium encerrou antes do controle (código '+child.exitCode+').');
-      try{
-        const response=await fetch('http://127.0.0.1:'+port+'/json/version',{signal:AbortSignal.timeout(1500)});
-        if(response.ok)return;
-        last=await response.text();
-      }catch(error){last=error;}
-      await new Promise(r=>setTimeout(r,200));
-    }
-    throw Error('Controle CDP indisponível. '+(last instanceof Error?last.message:String(last??'')));
-  }
   private async launch(folder:string,route:string[],identity:IdentitySettings,purpose:'navigation'|'utility'='navigation',backgroundArgs:string[]=[]){
     const {args,binary,env,manual,display,langs}=this.launchOptions(folder,route,identity,purpose);
     const useCorrected=purpose==='navigation' && binary===this.executable && existsSync(join(dirname(binary),'../Privacy160-normal/normal-layout-region.json'));
@@ -324,13 +306,15 @@ export class ExternalEngine {
       context.once('close',releaseUse);context.browser()?.once('disconnected',releaseUse);
       return context;
     }
-    const port=await this.freeLoopbackPort();
+    const endpointFile=join(folder,'DevToolsActivePort');
+    const previous=await readEndpointRecord(endpointFile);
     const launchArgs=[...args,...backgroundArgs,...linuxArgs,
-      '--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1','about:blank'];
+      '--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','about:blank'];
     const child=spawn(checkedBinary,launchArgs,{env,stdio:'ignore',windowsHide:false});
     try{
-      await this.waitForCdp(port,child);
-      const browser=await chromium.connectOverCDP('http://127.0.0.1:'+port,{timeout:120000});
+      const deadline=Date.now()+120000;
+      const endpoint=await waitForProfileEndpoint(endpointFile,previous,child,deadline);
+      const browser=await chromium.connectOverCDP(endpoint,{timeout:Math.max(1,deadline-Date.now())});
       // Prefer the persistent context Chromium already opened — never create a
       // Playwright context with viewport/screen (DeviceMetricsOverride crash).
       const context=browser.contexts()[0]??await browser.newContext({viewport:null});
@@ -527,15 +511,12 @@ export class ExternalEngine {
       const features=[];
       if(zone)args.push('--gp-utc='+zone);
       if(lang)features.push('Privacy160ContentLocale:name/'+lang);
-      if(layout){
-        const screen=dimensions(layout.screen),view=dimensions(layout.viewport);
-        features.push('Privacy160DesktopLayout:width/'+screen.width+'/height/'+screen.height+'/viewWidth/'+view.width+'/viewHeight/'+view.height);
-        args.push('--window-size='+view.width+','+(view.height+100));
-      }
+      // launchOptions already emitted the layout trial and its window size.
       if(features.length){
         const index=args.findIndex(arg=>arg.startsWith('--enable-features='));
         if(index>=0)args[index]+=','+features.join(',');else args.push('--enable-features='+features.join(','));
       }
+      await trackingPreferences(folder,manual?.dnt,!!manual?.blockThirdPartyCookies);
       await localNetworkPermissions(folder,!!manual?.blockLocalNetwork);
       await normalNetworkPreferences(folder,manual?.dns,manual?.geolocation,manual?.fallbackEncoding,manual?.locationOrigins);
       await normalLanguages(folder,!!lang);
@@ -748,7 +729,9 @@ export class ExternalEngine {
       const assets = entry.assets = await serveInspector(meta);
       const folder = this.folder(id);
       await localNetworkPermissions(folder,entry.requested.mode==='manual' && !!entry.requested.blockLocalNetwork);
-      const location=entry.requested.mode==='manual'?entry.requested.geolocation:undefined;
+      const privacy=entry.requested.mode==='manual'?entry.requested:undefined;
+      await trackingPreferences(folder,privacy?.dnt,!!privacy?.blockThirdPartyCookies);
+      const location=privacy?.geolocation;
       const origins=entry.requested.mode==='manual'?entry.requested.locationOrigins:undefined;
       await normalNetworkPreferences(folder,undefined,location==='allow'&&!origins?.length?undefined:location,undefined,origins);
       await normalLanguages(folder,false);
@@ -1051,10 +1034,10 @@ export class ExternalEngine {
           throw Error('Identidade regional: idioma da interface divergente.');
       }
       meta.dns = await applyDns(page,folder,manual?.dns);
-      await applyDnt(page,folder,manual?.dnt);
+      if(manual?.blockThirdPartyCookies)meta.cookieControls=await readCookieControls(page);
       meta.fallbackEncoding=await applyProfilePreference(page,folder,'intl.charset_default',manual?.fallbackEncoding);
       meta.sansFamily=await applyProfilePreference(page,folder,'webkit.webprefs.fonts.sansserif.Zyyy',manual?.sansFamily);
-      meta.cookieControls=await applyProfilePreference(page,folder,'profile.cookie_controls_mode',manual?.blockThirdPartyCookies?1:undefined);
+
       if(manual?.fallbackEncoding){
         await page.goto(new URL('charset.html',assets.url).href);
         meta.htmlSample=await page.evaluate(()=>({encoding:document.characterSet,text:document.querySelector('p')?.textContent??''}));
@@ -1241,11 +1224,12 @@ export class ExternalEngine {
         await entry.lock?.release();
         if (this.running.get(id) === entry) this.running.delete(id);
         this.changed();
-      }).catch(() => {
-          if (this.running.get(id) !== entry) return;
+      }).catch((error:unknown) => {
+        if (this.running.get(id) !== entry) return;
         entry.closing = undefined;
         entry.state = 'open';
         this.changed();
+        if(error instanceof Error && error.message.startsWith('Fechamento normal:'))throw error;
         throw new Error('Não foi possível fechar o perfil.');
       });
     }

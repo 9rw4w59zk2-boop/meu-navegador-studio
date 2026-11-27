@@ -42,13 +42,15 @@ test('adaptação no 160 usa limites internos e conserva escolhas explícitas de
   const native={cpu:16,ram:16,width:2560,height:1440},target={cpu:4,ram:8,width:1920,height:1080};
   const policy={version:1,mode:'manual',webRTC:'blocked',languages:['pt-BR'],referenceTimeZone:null,noise:['canvas','audio'],fonts:'reduced'};
   const graphics={vendor:'Google Inc. (Intel)',renderer:'ANGLE (Intel)',unmaskedVendor:'Google Inc. (Intel)',unmaskedRenderer:'ANGLE (Intel)'};
-  const saved=lib.applyPoolHardware(policy,target,native,graphics);
+  const saved=lib.applyPoolHardware(policy,target,native);
   assert.deepEqual(saved.hardware,{cpu:4,memory:8});assert.equal(saved.display.layout.screen,'1920x1080');
   assert.deepEqual(saved.languages,policy.languages);assert.equal(saved.webRTC,'blocked');
-  assert.equal(saved.maskWebgl,true);assert.deepEqual(saved.webglLabels,graphics);assert.equal(saved.graphics,undefined);
-  assert.equal(saved.noise,undefined);assert.equal(saved.fonts,undefined);assert.equal(saved.fullUserAgent,true);
+  assert.equal(saved.maskWebgl,undefined);assert.equal(saved.webglLabels,undefined);assert.equal(saved.graphics,undefined);
+  assert.deepEqual(saved.noise,policy.noise);assert.equal(saved.fonts,policy.fonts);assert.equal(saved.fullUserAgent,undefined);
+  const explicit=lib.applyPoolHardware({...policy,maskWebgl:true,webglLabels:graphics},target,native);
+  assert.deepEqual(explicit.webglLabels,graphics);assert.equal(explicit.maskWebgl,true);
   // Catalog wins over privacy "restricted" hardware instead of failing the batch.
-  const overridden=lib.applyPoolHardware({...policy,hardware:'restricted'},target,native,graphics);
+  const overridden=lib.applyPoolHardware({...policy,hardware:'restricted'},target,native);
   assert.deepEqual(overridden.hardware,{cpu:4,memory:8});
   const different={...sample,cpu:32,ram:32,width:3440,height:1440};
   assert.ok(lib.assessEntry(row,different,false).length);assert.deepEqual(lib.assessEntry(row,different,true),[]);

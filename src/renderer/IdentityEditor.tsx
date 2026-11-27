@@ -102,6 +102,7 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
       setMode('manual');
       setNoise(policy?.noise??[]);setSavedNoise(policy??{});
       setRestrictions(current=>[...current.filter(key=>key==='webgl2'),...(policy?.restrictions??[])]);
+      setDnt(policy?.dnt===true?'true':'');setBlockThirdParty(!!policy?.blockThirdPartyCookies);
       setBlockLocalNetwork(!!policy?.blockLocalNetwork);
       setRtc(policy?.webRTC??'inherit');setLocationPolicy(policy?.geolocation??'');setGeoSites('');
       setReduceGraphics(!!policy?.graphics);setCompatibleGraphics(false);setNativeWebglInfo(false);

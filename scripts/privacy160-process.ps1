@@ -47,4 +47,10 @@ while ([DateTime]::UtcNow -lt $deadline) {
   }
   Start-Sleep -Milliseconds 125
 }
+if ($Action -eq 'close' -and $requested.Count -gt 0) {
+  $browser.Refresh()
+  if ($browser.HasExited) { exit 0 }
+  if ($browser.MainWindowHandle -eq [IntPtr]::Zero) { exit 7 }
+  exit 6
+}
 exit 5

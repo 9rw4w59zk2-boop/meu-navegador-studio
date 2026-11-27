@@ -149,7 +149,7 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
         // Full original match keeps the historical hardware path; otherwise only
         // validated manual limits become applied hardware for the Advanced batch.
         const hardware=allowNativeLimits && manual.limits
-          ? {cpu:manual.limits.cpu,ram:manual.limits.memory,width,height}
+          ? {cpu:manual.limits.cpu,ram:manual.limits.memory,width:native.width,height:native.height}
           : (!originalDifferences.length && allowNativeLimits
             ? {cpu:e.cpu,ram:e.ram,width:e.width,height:e.height}:undefined);
         const effective=hardware??native;
@@ -158,9 +158,7 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
         const configuration=allowNativeLimits && manual.limits
           ? JSON.stringify(['cpu-ram',manual.limits.cpu,manual.limits.memory])
           : JSON.stringify([m.ua,m.glVendor,m.glRenderer,effective.cpu,effective.ram,effective.width,effective.height]);
-        // Declared WebGL labels come from the catalog strings (ASCII). WebGPU
-        // limits are never invented here — only what Privacy160DeclaredWebGL /
-        // the init-script patch can expose as vendor/renderer.
+        // Graphics metadata remains part of the catalog receipt for inspection.
         const graphics:CatalogGraphics|undefined=allowNativeLimits
           ? {vendor:e.vendor,renderer:e.renderer,unmaskedVendor:e.vendor,unmaskedRenderer:e.renderer}
           : undefined;
@@ -191,7 +189,7 @@ export function applyCatalogWindow(base:IdentitySettings,size:string):IdentitySe
     referenceTimeZone:manual?.referenceTimeZone??null,webRTC:manual?.webRTC??'inherit',
     display:{scale:null,screen:'monitor',...manual?.display,size,sizeMode:'custom'}});
 }
-export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,native:PoolHardware,graphics?:CatalogGraphics):IdentitySettings{
+export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,native:PoolHardware):IdentitySettings{
   const manual=base.mode==='manual'?base:undefined;
   const size=selected.width+'x'+selected.height,layout=manual?.display;
   if(layout && (layout.screen==='workArea'||layout.scale||layout.layout&&layout.layout.screen!==size))
@@ -202,27 +200,16 @@ export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,na
   const resize=selected.width!==native.width||selected.height!==native.height;
   if(resize&&layout?.size)throw Error('A referência exige outra configuração de janela.');
   const display=layout??(resize?{screen:'layout' as const,layout:{screen:size,viewport:size},scale:null,size:null}:undefined);
-  // Catalog fingerprints must not inherit privacy noise/masks that Pixelscan
-  // flags as "Masking detected" (canvas/audio dither, reduced fonts/GPU).
-  const draft:Record<string,unknown>={
-    ...(manual??{}),
-    version:1,mode:'manual',
+  // The reference is recorded separately. Applying hardware must not grant
+  // additional disclosure or discard the user's saved privacy preferences.
+  return validateIdentity({
+    ...base,version:1,mode:'manual',
     languages:manual?.languages??[],
     referenceTimeZone:manual?.referenceTimeZone??null,
     webRTC:manual?.webRTC??'inherit',
     hardware,
     ...(display?{display}:{}),
-  };
-  for(const key of ['graphics','nativeWebglInfo','webglLabels','noise','fineNoise','individualNoise',
-    'canvasStep','audioBits','fonts','maskWebgl'])delete draft[key];
-  if(graphics){
-    // Privacy160DeclaredWebGL (engine-native). Avoid JS getParameter hooks on Windows.
-    draft.maskWebgl=true;
-    draft.webglLabels=graphics;
-  }
-  // Full Chrome version avoids Pixelscan/iphey "160.0.0.0" inconsistency (butterfly).
-  draft.fullUserAgent=true;
-  return validateIdentity(draft);
+  });
 }
 export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):string[]{
   if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('Quantidade de perfis inválida.');

@@ -120,6 +120,23 @@ async function adoptBaseline(folder:string,legacy:string,journal:string,convert:
   await unlink(source);
 }
 
+export async function trackingPreferences(folder:string,dnt:boolean|undefined,blockCookies:boolean){
+  const path=join(folder,'Default','Preferences');
+  const dntJournal='studio-tracking-dnt.json',cookieJournal='studio-tracking-cookies.json';
+  await adoptBaseline(folder,'privacy160-dnt-original',dntJournal,value=>{
+    if(typeof value!=='boolean')throw Error('Preferência DNT anterior inválida.');
+    return {enable_do_not_track:value};
+  });
+  await adoptBaseline(folder,'privacy160-original-profile.cookie_controls_mode',cookieJournal,value=>{
+    if(typeof value!=='number'||![0,1,2].includes(value))throw Error('Preferência de cookies anterior inválida.');
+    return {cookie_controls_mode:value};
+  });
+  await overrideGroup(path,join(folder,dntJournal),[],['enable_do_not_track'],
+    dnt===undefined?undefined:{enable_do_not_track:dnt});
+  await overrideGroup(path,join(folder,cookieJournal),['profile'],['cookie_controls_mode'],
+    blockCookies?{cookie_controls_mode:1}:undefined);
+}
+
 // Chromium's Local Network Access permissions cover requests from websites to
 // more-private address spaces. They do not change OS ports or proxy transport.
 export async function localNetworkPermissions(folder:string,blocked:boolean){

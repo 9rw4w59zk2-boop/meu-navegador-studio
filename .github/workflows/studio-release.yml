@@ -68,6 +68,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/release-checks/socks5-windows.mjs "$exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node tests/release-checks/local-network-windows.mjs "$exe"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node tests/release-checks/f5-presets-windows.mjs "$exe"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Validar arquivos da atualização e fluxos no aplicativo

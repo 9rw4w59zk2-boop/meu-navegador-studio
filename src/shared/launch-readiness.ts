@@ -13,8 +13,6 @@ export function normalPolicyNeeds(identity:IdentitySettings,media:MediaPolicy,ro
     if(identity.ipRegion?.location)needs.push('coordenadas do site pela rota');
     if(identity.requireNativeIdentity && identity.launchFlags?.includes('--restore-last-session'))
       needs.push('verificação inicial com restauração nativa de sessão');
-    if(identity.dnt!==undefined || identity.blockThirdPartyCookies)
-      needs.push('preferências gerenciadas do Chromium');
   }
   return needs;
 }

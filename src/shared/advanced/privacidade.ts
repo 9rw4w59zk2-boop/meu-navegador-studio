@@ -10,8 +10,10 @@ export interface AjustesPrivacidade {
   webglMetadata: 'mask' | 'off'
   fontes: 'on' | 'off'
   graficos: 'on' | 'off' | 'block'
+  dnt: 'off' | 'send'
+  cookiesTerceiros: 'off' | 'block'
   redeLocal: 'off' | 'block'
-  rtc: 'route' | 'default' | 'blocked' | 'proxyOnly' | 'disable_non_proxied_udp'
+  rtc: 'route' | 'default' | 'blocked' | 'proxyOnly' | 'disable_non_proxied_udp' | 'default_public_interface_only' | 'default_public_and_private_interfaces'
   localizacao: 'native' | 'ask' | 'block'
   hardware: 'on' | 'off'
 }
@@ -24,11 +26,11 @@ export interface PredefinicaoPrivacidade {
 
 export const AJUSTES_REFORCADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   canvas: 'noise', audio: 'noise', webglImage: 'noise', webglMetadata: 'off',
-  fontes: 'on', graficos: 'on', hardware: 'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
+  fontes: 'on', graficos: 'on', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 export const AJUSTES_DESLIGADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   canvas: 'off', audio: 'off', webglImage: 'off', webglMetadata: 'off',
-  fontes: 'off', graficos: 'off', hardware: 'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
+  fontes: 'off', graficos: 'off', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 
 const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K][] } = {
@@ -38,8 +40,9 @@ const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K
   webglMetadata: ['mask', 'off'],
   fontes: ['on', 'off'],
   graficos: ['on', 'off', 'block'],
+  dnt:['off','send'], cookiesTerceiros:['off','block'],
   redeLocal: ['off','block'],
-  rtc: ['route', 'default', 'blocked', 'proxyOnly', 'disable_non_proxied_udp'],
+  rtc: ['route', 'default', 'blocked', 'proxyOnly', 'disable_non_proxied_udp', 'default_public_interface_only', 'default_public_and_private_interfaces'],
   localizacao: ['native', 'ask', 'block'],
   hardware: ['on', 'off']
 }
@@ -47,7 +50,7 @@ const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K
 export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
-  const dados: Record<string, unknown> = { redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
+  const dados: Record<string, unknown> = { dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
   if (Object.keys(dados).length !== Object.keys(OPÇÕES).length ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
@@ -78,7 +81,8 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
   const ajustes = validarAjustesPrivacidade(entrada)
   // Todos os controles em Off equivalem ao padrão nativo quando não há proxy.
   // O validador rejeita um modo manual sem nenhuma preferência ativa.
-  if (comProxy && ajustes.rtc === 'default') throw new Error('WebRTC Real exige uma rota sem proxy.')
+  if (comProxy && ['default','default_public_interface_only','default_public_and_private_interfaces'].includes(ajustes.rtc))
+    throw new Error('Esta política WebRTC exige uma rota sem proxy.')
   if (!comProxy && ajustes.rtc === 'proxyOnly') throw new Error('WebRTC Somente proxy exige uma rota configurada.')
   if (!comProxy && Object.entries(ajustes).every(([key, value]) => value === AJUSTES_DESLIGADOS[key as keyof AjustesPrivacidade]))
     return validateIdentity({ version: 1, mode: 'automatic' })
@@ -96,6 +100,8 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
   return validateIdentity({
     version: 1, mode: 'manual', languages: [], referenceTimeZone: null,
     webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,
+    ...(ajustes.dnt==='send'?{dnt:true}:{}),
+    ...(ajustes.cookiesTerceiros==='block'?{blockThirdPartyCookies:true}:{}),
     ...(ajustes.redeLocal === 'block' ? {blockLocalNetwork:true} : {}),
     ...(ajustes.localizacao !== 'native' ? { geolocation: ajustes.localizacao } : {}),
     ...(noise.length ? { noise } : {}),

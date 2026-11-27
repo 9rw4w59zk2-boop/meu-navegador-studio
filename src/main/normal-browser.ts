@@ -31,7 +31,7 @@ export async function checkNormalPolicies(identity:IdentitySettings,media:MediaP
   const files=await readdir(folder).catch((error:NodeJS.ErrnoException)=>{
     if(error.code==='ENOENT')return [];throw error;
   });
-  if(files.some(file=>file==='privacy160-dnt-original'||(file.startsWith('privacy160-original-') && file!==previousFont && file!=='privacy160-original-intl.charset_default')))
+  if(files.some(file=>(file.startsWith('privacy160-original-') && file!=='privacy160-original-profile.cookie_controls_mode' && file!==previousFont && file!=='privacy160-original-intl.charset_default')))
     needs.push('restauração de preferências anteriores');
   if(needs.length)throw Error('Abertura normal: este perfil requer Laboratório para '+needs.join(', ')+'. As configurações continuam salvas.');
 }
@@ -39,7 +39,23 @@ export async function checkNormalPolicies(identity:IdentitySettings,media:MediaP
 export function normalBrowser(binary:string,args:string[],env:NodeJS.ProcessEnv,finished:()=>void){
   // Windows reports the physical image path even when the package uses a directory junction.
   binary=realpathSync.native(binary);
-  const proc:ChildProcess=spawn(binary,args,{env,stdio:'ignore'});
+  // Optional synthetic QA diagnostic. Keep only source file and line of a fatal
+  // Chromium assertion; raw stderr can contain URLs, profile paths or tokens.
+  const diagnostic=env.STUDIO_QA_NATIVE_DIAGNOSTICS==='1';
+  const proc:ChildProcess=spawn(binary,diagnostic?['--enable-logging=stderr',...args]:args,{
+    env,stdio:diagnostic?['ignore','ignore','pipe']:'ignore'
+  });
+  let fatalSite='';
+  if(diagnostic){
+    let tail='';
+    proc.stderr?.setEncoding('utf8');
+    proc.stderr?.on('data',(chunk:string)=>{
+      const text=tail+chunk;
+      const site=/FATAL:[^\r\n\]]*?([a-zA-Z0-9_]+\.(?:cc|cpp|h))[:(](\d{1,7})[)\]]/.exec(text);
+      if(site && !fatalSite)fatalSite=site[1]+':'+site[2];
+      tail=text.slice(-256);
+    });
+  }
   let ended=false;
   let resolveExit!:()=>void;
   const exited=new Promise<void>(resolve=>{resolveExit=resolve;});
@@ -75,6 +91,10 @@ export function normalBrowser(binary:string,args:string[],env:NodeJS.ProcessEnv,
       }
       catch(error){
         const code=(error as NodeJS.ErrnoException).code;
+        if(ended && typeof proc.exitCode==='number'){
+          const status='0x'+(proc.exitCode>>>0).toString(16).padStart(8,'0');
+          throw Error('Abertura normal: o Chromium encerrou antes de confirmar a janela ('+status+(fatalSite?', '+fatalSite:'')+').');
+        }
         throw Error('Abertura normal: '+(Number(code)===5?'o processo não apresentou uma janela no prazo.':
           ended?'o processo encerrou antes de abrir a janela (saída '+String(proc.exitCode??'indisponível')+').':'o Windows não confirmou a janela do executável (código '+String(code??'indisponível')+').'));
       }
@@ -84,7 +104,9 @@ export function normalBrowser(binary:string,args:string[],env:NodeJS.ProcessEnv,
       if(!closing){
         const request=command('close').then(()=>exited).catch((error:NodeJS.ErrnoException)=>{
           if(ended)return;
-          throw Error('Fechamento normal: o processo ainda não confirmou a saída. Código do controle do Windows: '+String(error.code??'indisponível')+'.');
+          const stage=Number(error.code)===6?' O Windows recebeu o pedido e ainda vê a janela.':
+            Number(error.code)===7?' A janela fechou, mas o processo continua ativo.':'';
+          throw Error('Fechamento normal: o processo ainda não confirmou a saída. Código do controle do Windows: '+String(error.code??'indisponível')+'.'+stage);
         });
         // A user can close the window while Windows is still checking its PID.
         closing=Promise.race([exited,request]).finally(()=>{closing=undefined;});

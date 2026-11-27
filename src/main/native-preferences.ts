@@ -20,6 +20,10 @@ async function preference<K extends keyof Prefs>(page:Page,key:K,value?:Prefs[K]
   },{key,value});
 }
 
+export function readCookieControls(page:Page){
+  return preference(page,'profile.cookie_controls_mode');
+}
+
 async function readOriginal(path:string) {
   try{return await readFile(path,'utf8');}
   catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;return undefined;}

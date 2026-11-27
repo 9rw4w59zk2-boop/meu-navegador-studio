@@ -19,10 +19,14 @@ const CAMPOS: { [K in keyof AjustesPrivacidade]: { titulo: string, dica: string,
     {value:'on',label:'On'}, {value:'off',label:'Off'}] },
   graficos: { titulo: 'WebGPU', dica: 'Reduzido limita os identificadores gráficos. Bloquear impede obter um adaptador WebGPU.', opcoes: [
     {value:'off',label:'Real'}, {value:'on',label:'Reduzido'}, {value:'block',label:'Bloquear'}] },
+  dnt: {titulo:'Do Not Track',dica:'Envia a preferência DNT nos pedidos HTTP.',opcoes:[{value:'off',label:'Padrão do perfil'},{value:'send',label:'Enviar DNT'}]},
+  cookiesTerceiros: {titulo:'Cookies de terceiros',dica:'Controla cookies de terceiros não particionados.',opcoes:[{value:'off',label:'Padrão do perfil'},{value:'block',label:'Bloquear'}]},
   redeLocal: { titulo: 'Acesso de sites à rede local', dica: 'Aplica as permissões de rede local e loopback do Chromium.', opcoes: [
     {value:'off',label:'Padrão do Chromium'}, {value:'block',label:'Bloquear'}] },
   rtc: { titulo: 'WebRTC', dica: 'A restrição de UDP se aplica a conexões fora do proxy. Real exige uma rota direta.', opcoes: [
     {value:'route',label:'Seguir a rota'}, {value:'default',label:'Real'}, {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
+    {value:'default_public_interface_only',label:'Interface pública padrão'},
+    {value:'default_public_and_private_interfaces',label:'Interfaces pública e privada padrão'},
     {value:'blocked',label:'Desativado'}, {value:'proxyOnly',label:'Somente proxy'}] },
   localizacao: { titulo: 'Permissão de localização', dica: 'O site e o Windows também podem exigir consentimento.', opcoes: [
     {value:'native',label:'Usar permissões existentes'}, {value:'ask',label:'Perguntar'}, {value:'block',label:'Bloquear'}] },

@@ -5,7 +5,7 @@ import {build} from 'esbuild'
 const result = await build({
   stdin: {
     contents: `export * from './src/shared/advanced/privacidade';
-      export { localNetworkPermissions } from './src/main/normal-preferences';
+      export { localNetworkPermissions, trackingPreferences } from './src/main/normal-preferences';
       export { validateConfig, validateCreation } from './src/main/advanced/validation';
       export { configuracaoFavorito } from './src/shared/advanced/favoritos';`,
     resolveDir: process.cwd(), loader: 'ts'
@@ -65,7 +65,7 @@ test('cada novo lote e favorito guardam os ajustes escolhidos; ajustes incomplet
 })
 
 test('predefinições antigas mantêm política da rota e permissões existentes',()=>{
-  const {rtc,localizacao,redeLocal,...legado}=mod.AJUSTES_DESLIGADOS
+  const {rtc,localizacao,redeLocal,dnt,cookiesTerceiros,...legado}=mod.AJUSTES_DESLIGADOS
   assert.deepEqual(mod.validarAjustesPrivacidade(legado),mod.AJUSTES_DESLIGADOS)
   assert.equal(mod.identidadeDaPredefinicao(legado,true).webRTC,'proxyOnly')
   assert.throws(()=>mod.validarAjustesPrivacidade({...legado,rtc:'unknown'}))
@@ -103,3 +103,34 @@ test('restrição de rede local preserva permissões por origem e restaura os pa
   await assert.rejects(mod.localNetworkPermissions(root,true),/permissões por site/)
   assert.deepEqual(JSON.parse(await readFile(file,'utf8')),original)
 })
+
+test('preferências de rastreamento restauram a base individual, inclusive após migração',async t=>{
+  const {mkdtemp,mkdir,writeFile,readFile,rm}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const root=await mkdtemp(join(tmpdir(),'studio-tracking-'));
+  t.after(()=>rm(root,{recursive:true,force:true}));
+  await mkdir(join(root,'Default'));
+  const file=join(root,'Default','Preferences');
+  const original={profile:{cookie_controls_mode:2,other:true}};
+  const read=async()=>JSON.parse(await readFile(file,'utf8'));
+  await writeFile(file,JSON.stringify(original));
+  await mod.trackingPreferences(root,true,true);
+  await mod.trackingPreferences(root,true,true);
+  assert.deepEqual(await read(),{enable_do_not_track:true,profile:{cookie_controls_mode:1,other:true}});
+  await mod.trackingPreferences(root,undefined,false);
+  assert.deepEqual(await read(),original);
+  await writeFile(join(root,'privacy160-dnt-original'),'false');
+  await writeFile(join(root,'privacy160-original-profile.cookie_controls_mode'),'0');
+  await mod.trackingPreferences(root,true,true);
+  await mod.trackingPreferences(root,undefined,false);
+  assert.deepEqual(await read(),{enable_do_not_track:false,profile:{cookie_controls_mode:0,other:true}});
+});
+
+test('predefinição mantém as políticas nativas de interface e rejeita conflito com proxy',()=>{
+  for(const rtc of ['default_public_interface_only','default_public_and_private_interfaces']){
+    const prefs={...mod.AJUSTES_DESLIGADOS,rtc};
+    assert.equal(mod.identidadeDaPredefinicao(prefs,false).webRTC,rtc);
+    assert.throws(()=>mod.identidadeDaPredefinicao(prefs,true),/sem proxy/);
+  }
+});
