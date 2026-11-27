@@ -184,7 +184,12 @@ try {
       if (!/closed/i.test(String(error))) throw error;
     });
     const isUpdated = candidate => candidate.Id !== previous && /^0\.3\.0(?:\.0)?$/.test(candidate.Version);
-    const processes = await waitFor(runningStudio, result => result.some(isUpdated), 120);
+    const processes = await waitFor(runningStudio, result => result.some(isUpdated), 90).catch(error => {
+      const diagnostic = execFileSync('powershell.exe', ['-NoProfile', '-Command',
+        "Get-Process | Where-Object { $_.Name -like '*Navegador*' } | Select-Object Id, Name, MainWindowTitle | ConvertTo-Json -Compress; exit 0"
+      ], { encoding: 'utf8', timeout: 10_000 }).trim();
+      throw Error(error.message + ' Processos do Studio: ' + diagnostic);
+    });
     const updated = processes.find(isUpdated);
     executablePath = updated.Path;
     return { version: updated.Version, oldProcess: previous, newProcess: updated.Id };
