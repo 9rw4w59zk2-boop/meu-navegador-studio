@@ -8,7 +8,7 @@ import { _electron as electron } from 'playwright-core';
 
 assert.equal(process.platform, 'win32');
 assert.ok(process.env.GITHUB_ACTIONS && process.env.STUDIO_INSTALL);
-const executablePath = join(process.env.STUDIO_INSTALL, 'Meu Navegador Studio.exe');
+let executablePath = join(process.env.STUDIO_INSTALL, 'Meu Navegador Studio.exe');
 const evidence = 'test-results/homologacao';
 await mkdir(evidence, { recursive: true });
 const results = {};
@@ -67,9 +67,9 @@ async function waitFor(read, accepts, seconds = 35) {
 }
 function runningStudio() {
   const output = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-    "Get-Process -Name 'Meu Navegador Studio' -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.Id }"
-  ], { encoding: 'utf8', timeout: 10_000 });
-  return output.trim();
+    "Get-Process -Name 'Meu Navegador Studio' -ErrorAction Ignore | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object Id, Path, @{Name='Version';Expression={$_.FileVersionInfo.ProductVersion}} | ConvertTo-Json -Compress; exit 0"
+  ], { encoding: 'utf8', timeout: 10_000 }).trim();
+  return output ? [JSON.parse(output)].flat() : [];
 }
 try {
   await check('instalação de controle', async () => {
@@ -183,19 +183,18 @@ try {
     await studio('updateInstall').catch(error => {
       if (!/closed/i.test(String(error))) throw error;
     });
-    const processes = await waitFor(runningStudio, result => result.split(/\s+/).some(pid => pid && Number(pid) !== previous), 100);
-    const version = execFileSync('powershell.exe', ['-NoProfile', '-Command',
-      "(Get-Item -LiteralPath (Join-Path $env:STUDIO_INSTALL 'Meu Navegador Studio.exe')).VersionInfo.ProductVersion"
-    ], { encoding: 'utf8' }).trim();
-    assert.match(version, /^0\.3\.0(?:\.0)?$/);
-    return { version, oldProcess: previous, newProcesses: processes };
+    const isUpdated = candidate => candidate.Id !== previous && /^0\.3\.0(?:\.0)?$/.test(candidate.Version);
+    const processes = await waitFor(runningStudio, result => result.some(isUpdated), 120);
+    const updated = processes.find(isUpdated);
+    executablePath = updated.Path;
+    return { version: updated.Version, oldProcess: previous, newProcess: updated.Id };
   });
   await check('perfil e configurações após atualização', async () => {
     assert.equal(results['instalação e reabertura automática'].status, 'ok');
-    for (const pid of runningStudio().split(/\s+/).filter(Boolean)) {
-      execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${Number(pid)}).CloseMainWindow()`]);
+    for (const { Id } of runningStudio()) {
+      execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${Id}).CloseMainWindow()`]);
     }
-    await waitFor(runningStudio, value => value === '');
+    await waitFor(runningStudio, value => value.length === 0);
     await launch();
     assert.equal((await page.evaluate(() => window.desktop.runtime())).app, '0.3.0');
     const result = (await profiles('list')).find(item => item.id === id);
@@ -216,6 +215,15 @@ try {
     await profiles('close', id);
     return 'Cookie persistente, armazenamento de origem e configuração do proxy sintético preservados.';
   });
+  if (results['perfil e configurações após atualização'].status === 'ok') {
+    await check('consulta na versão atual', async () => {
+      await studio('updateCheck');
+      const state = await waitFor(() => studio('updateStatus'), s => ['current', 'error'].includes(s.status));
+      assert.equal(state.current, '0.3.0');
+      assert.equal(state.status, 'current', JSON.stringify(state));
+      return state;
+    });
+  }
   await check('Chromium 159 verificado e aberto', async () => {
     const engine = (action, input) => page.evaluate(([action, input]) =>
       window.desktop.compatibilityEngine(action, input, 'chrome-testing-159.0.8154.33'), [action, input]);
@@ -249,9 +257,12 @@ try {
   if (app?.process().exitCode === null) {
     const timer = setTimeout(() => app.process().kill(), 12_000);
     try {
-      await app.close().catch(() => {});
+      await Promise.race([app.close().catch(() => {}), delay(13_000, null, { ref: false })]);
     } finally {
       clearTimeout(timer);
     }
   }
 }
+
+// Todos os resultados já foram gravados mesmo quando o Electron encerra o transporte de automação.
+process.exit(process.exitCode ?? 0);
