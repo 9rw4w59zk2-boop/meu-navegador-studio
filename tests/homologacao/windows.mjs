@@ -13,6 +13,7 @@ const evidence = 'test-results/homologacao';
 await mkdir(evidence, { recursive: true });
 const results = {};
 async function check(name, run) {
+  console.log('Início:', name);
   try {
     results[name] = { status: 'ok', detail: await run() };
   } catch (error) {
@@ -101,22 +102,6 @@ try {
     const saved = (await profiles('list')).find(row => row.id === id);
     assert.deepEqual({ scheme: saved.proxy.scheme, host: saved.proxy.host, port: saved.proxy.port }, endpoint);
     return saved.proxy;
-  });
-  await check('Chromium 159 verificado e aberto', async () => {
-    const engine = (action, input) => page.evaluate(([action, input]) =>
-      window.desktop.compatibilityEngine(action, input, 'chrome-testing-159.0.8154.33'), [action, input]);
-    const installed = await engine('install');
-    assert.equal(installed.version, '159.0.8154.33');
-    assert.equal(installed.installed, true);
-    const created = await engine('create', { name: 'Chromium 159 sintético', home: '' });
-    const profile = created.profiles.find(row => row.name === 'Chromium 159 sintético');
-    try {
-      const opened = await engine('open', profile.id);
-      assert.equal(opened.profiles.find(row => row.id === profile.id).open, true);
-    } finally {
-      await engine('close', profile.id);
-    }
-    return installed.version;
   });
   await check('navegação da interface', async () => {
     const sections = ['Hardware', 'Criação', 'Galeria', 'OBS', 'Prompts', 'Lives VPS', 'Computadores', 'Testes locais', 'Atualizações', 'Configurações'];
@@ -231,7 +216,42 @@ try {
     await profiles('close', id);
     return 'Cookie persistente, armazenamento de origem e configuração do proxy sintético preservados.';
   });
+  await check('Chromium 159 verificado e aberto', async () => {
+    const engine = (action, input) => page.evaluate(([action, input]) =>
+      window.desktop.compatibilityEngine(action, input, 'chrome-testing-159.0.8154.33'), [action, input]);
+    const download = engine('install');
+    const timeout = new AbortController();
+    let installed;
+    try {
+      installed = await Promise.race([download, delay(90_000, null, { signal: timeout.signal })]);
+      if (!installed) {
+        await engine('cancel');
+        throw Error('Instalação do Chromium 159 excedeu 90 segundos no runner.');
+      }
+    } finally {
+      timeout.abort();
+    }
+    assert.equal(installed.version, '159.0.8154.33');
+    assert.equal(installed.installed, true);
+    const created = await engine('create', { name: 'Chromium 159 sintético', home: '' });
+    const profile = created.profiles.find(row => row.name === 'Chromium 159 sintético');
+    try {
+      const opened = await engine('open', profile.id);
+      assert.equal(opened.profiles.find(row => row.id === profile.id).open, true);
+    } finally {
+      await engine('close', profile.id);
+    }
+    return installed.version;
+  });
 } finally {
+  appFixture.closeAllConnections();
   appFixture.close();
-  if (app?.process().exitCode === null) await app.close().catch(() => {});
+  if (app?.process().exitCode === null) {
+    const timer = setTimeout(() => app.process().kill(), 12_000);
+    try {
+      await app.close().catch(() => {});
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 }
