@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="pt-BR"><meta charset="utf-8"><title>Compatibilidade das APIs</title>
+<h1>Compatibilidade das APIs</h1>
+<section><h2>Editor de imagem</h2>
+<p>O worker desenha a imagem e transfere uma cópia para a apresentação.</p>
+<canvas id="preview" width="32" height="32"></canvas>
+<button id="image">Exportar PNG</button> <output for="image"></output></section>
+<section><h2>Mixagem offline</h2><button id="audio">Misturar dois impulsos</button> <output for="audio"></output></section>
+<section><h2>Renderização WebGL 2</h2><canvas id="scene" width="16" height="16"></canvas>
+<button id="gl">Desenhar triângulo</button> <output for="gl"></output></section>
+<section><h2>Cálculo WebGPU</h2><button id="gpu">Calcular 6 × 7</button> <output for="gpu"></output></section>
+<script src="app.js"></script></html>

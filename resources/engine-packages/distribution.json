@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "platform": "win32-x64",
+  "httpsBase": null,
+  "releases": [
+    {
+      "id": "privacy159-159.0.8154.33-6e48b77edf63f242",
+      "version": "159.0.8154.33",
+      "file": "privacy159-159.0.8154.33-6e48b77edf63f242.zip",
+      "bytes": 719359600,
+      "sha": "6e48b77edf63f242059dae9146f6ebbeb030eb332a70150cff315b56cd85b11d"
+    },
+    {
+      "id": "privacy159-159.0.8154.33-b4bc6c1db7ebbde4",
+      "version": "159.0.8154.33",
+      "file": "privacy159-159.0.8154.33-b4bc6c1db7ebbde4.zip",
+      "bytes": 719352750,
+      "sha": "b4bc6c1db7ebbde454b6a5aebdd30bec88f3903d85f323a74c39db6555ac5f97"
+    },
+    {
+      "id": "privacy160-160.0.8176.0-60018c4a8287add5",
+      "version": "160.0.8176.0",
+      "file": "privacy160-160.0.8176.0-60018c4a8287add5.zip",
+      "bytes": 564907517,
+      "sha": "60018c4a8287add5be195ab178bdb1874ad88e950418825153bc6812cc1d003f"
+    },
+    {
+      "id": "privacy160-160.0.8176.0-a5532b662e20d86e",
+      "version": "160.0.8176.0",
+      "file": "privacy160-160.0.8176.0-a5532b662e20d86e.zip",
+      "bytes": 564910471,
+      "sha": "a5532b662e20d86e19d7691ca398e580b30e1c6d79133a658f6ba1991f3f9ce8"
+    }
+  ]
+}

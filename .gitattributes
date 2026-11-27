@@ -1,0 +1,3 @@
+native/*.patch text eol=lf
+native/privacy160-integridade-nativa-final.patch -text !eol
+native/privacy160-webgl-context-lifetime.patch -text !eol
