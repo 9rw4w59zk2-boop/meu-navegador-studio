@@ -19,7 +19,7 @@ import {dimensions} from '../shared/display';
 import {geometrySpoofInitArgs,privacy160DesktopLayout} from '../shared/desktop-layout';
 import {profilePattern} from '../shared/profile-pattern';
 import {assertRouteCompatible,genericGraphicsLabels,labelKeys,fontMask} from '../shared/identity';
-import {missingPortProtectionRoute} from '../shared/port-protection';
+
 import {nativeRtcPolicy} from '../shared/identity';
 import type {CookieFormat,ExtensionChange} from '../shared/profiles';
 import {cookieArchive,editableCookies,changeCookie,removeCookie} from './cookie-archive';
@@ -182,26 +182,28 @@ export class ExternalEngine {
     log(event,JSON.stringify({session:entry.controlSession,state:entry.state,reason,
       pages:entry.context?.pages().length??0,connected:entry.context?.browser()?.isConnected()??false}));
   }
+  // Internal route tag, removed before Chromium receives its arguments.
+  private readonly localPortFilter = 'studio:direct-tcp-filter';
   private async bridge(id:string,saved=this.store.readProxy(id),report=true){
     const identity=id?this.store.identity(id).requested:undefined;
     const dns=identity?.mode==='manual'?identity.dns:undefined;
     const blockedPorts=identity?.mode==='manual'?identity.protectedPorts:undefined;
-    if(!saved || (!saved.secret && !dns && !blockedPorts?.length))return;
-    const creds=saved.secret?await unseal(saved.secret):undefined;
-    return profileProxyBridge(endpointOf(saved.endpoint),creds,message=>{if(report)this.proxyStatus(id,message);},dns,blockedPorts);
+    if(!blockedPorts?.length && (!saved || (!saved.secret && !dns)))return;
+    const creds=saved?.secret?await unseal(saved.secret):undefined;
+    return profileProxyBridge(saved?endpointOf(saved.endpoint):undefined,creds,message=>{if(report)this.proxyStatus(id,message);},dns,blockedPorts);
   }
   private route(id: string, bypass?: string,bridge?:ProfileBridge,saved=this.store.readProxy(id)) {
-    if (!saved) return ['--no-proxy-server'];
-    if (saved.secret && !bridge) throw new Error(proxyErrors.local);
-    const { scheme, host, port } = bridge?{scheme:'socks5',host:'127.0.0.1',port:bridge.port}:endpointOf(saved.endpoint);
+    if (!saved && !bridge) return ['--no-proxy-server'];
+    if (saved?.secret && !bridge) throw new Error(proxyErrors.local);
+    const { scheme, host, port } = bridge?{scheme:'socks5',host:'127.0.0.1',port:bridge.port}:endpointOf(saved!.endpoint);
     return ['--proxy-server=' + scheme + '://' + host + ':' + port,
-      '--proxy-bypass-list=<-loopback>' + (bypass ? ';' + bypass : '')];
+      '--proxy-bypass-list=<-loopback>' + (bypass ? ';' + bypass : ''), ...(!saved?[this.localPortFilter]:[])];
   }
   private launchOptions(folder: string, route: string[], identity: IdentitySettings, purpose: 'navigation'|'utility' = 'navigation') {
     const profileSettings = identity.mode === 'manual' ? identity : undefined;
     // Utility processes keep Chromium's native language defaults when initializing Preferences.
     const manual = purpose === 'navigation' ? profileSettings : undefined;
-    const proxiedRoute=route.some(arg=>arg.startsWith('--proxy-server='));
+    const proxiedRoute=!route.includes(this.localPortFilter) && route.some(arg=>arg.startsWith('--proxy-server='));
     if(manual)assertRouteCompatible(manual,proxiedRoute);
     const rtc = nativeRtcPolicy(manual?.webRTC??'inherit',proxiedRoute);
     const rtcArgs = rtc !== 'inherit' ? ['--webrtc-ip-handling-policy=' + rtc] : [];
@@ -280,7 +282,7 @@ export class ExternalEngine {
     const binary=manual?.nativeWebglInfo && existsSync(sibling)?sibling:this.executable;
     const args=['--user-data-dir=' + folder, '--no-first-run',
         '--no-default-browser-check', '--disable-sync', '--disable-background-networking', '--disable-component-update',
-        ...route, ...(manual?.launchFlags?.filter(arg=>arg!=='--restore-last-session') ?? []), ...rtcArgs, ...nativeList, ...hardwareArgs, ...windowArgs, ...apiArgs, ...featureArgs];
+        ...route.filter(arg=>arg!==this.localPortFilter), ...(manual?.launchFlags?.filter(arg=>arg!=='--restore-last-session') ?? []), ...rtcArgs, ...nativeList, ...hardwareArgs, ...windowArgs, ...apiArgs, ...featureArgs];
     return {args,binary,env,manual,display,langs};
   }
   private async launch(folder:string,route:string[],identity:IdentitySettings,purpose:'navigation'|'utility'='navigation',backgroundArgs:string[]=[]){
@@ -572,7 +574,7 @@ export class ExternalEngine {
       this.changed();
     }catch(error){
       const message=error instanceof Error && /^(Abertura normal:|Bloqueio compartilhado:|Versão:|Abas:|O perfil exige|WebRTC:|Identidade regional:|Localização:|Configure um proxy|Proxy:)/.test(error.message)
-        ? error.message:error instanceof Error && (error.message===missingPortProtectionRoute || Object.values(proxyErrors).some(s=>s===error.message))?error.message:'Abertura normal: não foi possível confirmar a janela do perfil no Windows.';
+        ? error.message:error instanceof Error && Object.values(proxyErrors).some(s=>s===error.message)?error.message:'Abertura normal: não foi possível confirmar a janela do perfil no Windows.';
       this.errors.set(id,message);
       try{await entry.native?.close();}catch{
         entry.state='open';this.changed();throw Error(message+' Feche a janela pelo Windows.');

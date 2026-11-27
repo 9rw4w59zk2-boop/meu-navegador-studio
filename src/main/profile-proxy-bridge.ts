@@ -11,6 +11,22 @@ import {proxyErrors,readBytes,readDestination,upstreamTunnel} from './proxy-tunn
 import {portIsProtected} from '../shared/port-protection';
 
 const run=promisify(execFile);
+/**
+ * A rota sem proxy conecta diretamente por TCP, mas continua aplicando as
+ * portas proibidas antes de abrir o socket. Não inspeciona tráfego UDP.
+ */
+export async function directTunnel(target:{host:string;port:number},track:(socket:Socket)=>Socket):Promise<Socket>{
+  const socket=track(net.connect({host:target.host.replace(/^\[|\]$/g,''),port:target.port}));
+  return await new Promise<Socket>((resolve,reject)=>{
+    const timer=setTimeout(()=>{socket.destroy();failed()},7500);
+    function clean(){clearTimeout(timer);socket.off('connect',connected);socket.off('close',failed);socket.off('error',failed)}
+    function connected(){clean();resolve(socket)}
+    function failed(){clean();reject(new Error(proxyErrors.connection))}
+    socket.once('connect',connected);socket.once('close',failed);socket.once('error',failed);
+    if(socket.destroyed)failed();
+  });
+}
+
 let pendingTable:Promise<string>|undefined;
 async function socketOwner(from:number,to:number){
   pendingTable??=run(join(process.env.SystemRoot!,'System32','netstat.exe'),['-ano','-p','tcp'],
@@ -26,7 +42,7 @@ export async function loopbackClient(socket:Socket){
   return await socketOwner(socket.remotePort,socket.localPort)??await socketOwner(socket.remotePort,socket.localPort);
 }
 
-export async function profileProxyBridge(endpoint:ProxyEndpoint,creds:Credentials|undefined,onError:(reason:string)=>void,dns?:string,protectedPorts?:readonly number[]){
+export async function profileProxyBridge(endpoint:ProxyEndpoint|undefined,creds:Credentials|undefined,onError:(reason:string)=>void,dns?:string,protectedPorts?:readonly number[]){
   const sockets=new Set<Socket>();
   let closed=false,reason='',denied=false,verified=false;
   let authenticated=false;
@@ -76,7 +92,7 @@ export async function profileProxyBridge(endpoint:ProxyEndpoint,creds:Credential
       try{
         const target=dns?destination(await resolveRouteHost(dns,dest.host,endpoint,creds,controller.signal),dest.port):dest;
         if(closed || client.destroyed)throw Error(proxyErrors.connection);
-        back=await upstreamTunnel(endpoint,target,creds,track,()=>{authenticated=true;});
+        back=endpoint ? await upstreamTunnel(endpoint,target,creds,track,()=>{authenticated=true;}) : await directTunnel(target,track);
         verified=true;
       }catch(e){
         if(e instanceof Error && e.message===proxyErrors.auth)denied=true;

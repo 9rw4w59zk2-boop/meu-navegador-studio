@@ -74,10 +74,21 @@ try {
     windowsHide:true,env:{...process.env,QA_POLICY_PROFILE:normal}
   });
   await profiles('close',normal);
+  async function checkDirectPort(tag, expected) {
+    await until(()=>lab.probes.some(p=>p.tag===tag),'Sem confirmação da página direta.');
+    assert.equal(lab.probes.find(p=>p.tag===tag).reachable,expected);
+  }
+  await profiles('openNormal',normal);
+  await forward(lab.url('policy-direto-controle',true));
+  await checkDirectPort('policy-direto-controle',true);
+  await profiles('close',normal);
   await profiles('setIdentity',normal,{...altered,protectedPorts:[lab.secondPort]});
-  await assert.rejects(profiles('openNormal',normal),/exige proxy configurado/i);
+  await profiles('openNormal',normal);
+  await forward(lab.url('policy-direto',true));
+  await checkDirectPort('policy-direto',false);
+  await profiles('close',normal);
   await profiles('setIdentity',normal,{version:1,mode:'automatic'});
-  console.log('Normal direto: política UDP entregue ao processo; abertura recusada ao exigir portas protegidas sem proxy.');
+  console.log('Normal direto: política UDP entregue ao processo; porta protegida inacessível na página sem proxy externo.');
   const endpoint={scheme:'socks5',host:'127.0.0.1',port:lab.plainPort};
   await profiles('setProxy',normal,endpoint,'none');
   await checkNormal('sem-auth',2);
@@ -130,6 +141,14 @@ try {
   assert.deepEqual(await page.evaluate(id=>window.desktop.advancedProfiles.getIdentity(id),target.id),snapshot);
   await adv('abrirPerfis',[target.id]);await probe('policy-advanced',false);
   assert.equal(lab.targetAttempts.length,attempts,'Uma porta bloqueada chegou ao upstream.');
+  await adv('encerrarTodos');
+  const directSite=lab.url('policy-advanced-direto',true);
+  const directBatch=await adv('criarEmMassa',{quantidade:1,nomeBase:'QA TCP direto',comecarDe:1,modoProxy:'nenhum',tipoProxy:'socks5',etiqueta:'QA',sistema:'windows',site:directSite,abrirAoCriar:false,privacidade:'personalizada',ajustesPrivacidade:{...base,identidadeNormal:snapshot}});
+  assert.equal(directBatch.criados,1);
+  const directProfile=(await adv('listarPerfis')).find(p=>p.nome.startsWith('QA TCP direto'));
+  assert.deepEqual(await page.evaluate(id=>window.desktop.advancedProfiles.getIdentity(id),directProfile.id),snapshot);
+  await adv('abrirPerfis',[directProfile.id]);
+  await checkDirectPort('policy-advanced-direto',false);
   await adv('encerrarTodos');
   await saveAuth('rejeitado-no-ensaio');
   await profiles('openNormal',normal);

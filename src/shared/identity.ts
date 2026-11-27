@@ -1,5 +1,5 @@
 import { validateGraphicsPreset, type GraphicsPreset } from './gpu-capabilities';
-import {missingPortProtectionRoute, validateProtectedPorts} from './port-protection';
+import {validateProtectedPorts} from './port-protection';
 import {httpsAddress} from './address';
 import { validateDisplay, type DisplaySettings } from './display';
 import {readRestrictions, type ApiRestriction} from './api-restrictions';
@@ -295,7 +295,6 @@ export function nativeRtcPolicy(choice:RtcPreference,proxied:boolean) {
 }
 
 export function assertRouteCompatible(settings: IdentitySettings, proxied: boolean) {
-  if (!proxied && settings.mode==='manual' && settings.protectedPorts?.length) throw Error(missingPortProtectionRoute);
   if (!proxied && settings.mode==='manual' && (settings.ipRegion?.proxyLocale || settings.ipRegion?.requireProxy))
     throw Error('Identidade regional: configure um proxy para obter o idioma ou o fuso antes de abrir.');
   if (!proxied && settings.mode==='manual' && settings.webRTC==='proxyOnly')throw Error('WebRTC: este modo exige um proxy configurado.');

@@ -36,7 +36,7 @@ export async function socksFixture() {
       res.end('OK');return;
     }
     if(tag?.startsWith('policy-')){
-      res.end('<script>(async()=>{let reachable=false,rtc="error",udp=0;try{await fetch("http://observer.invalid:'+secondPort+'/target",{mode:"no-cors",cache:"no-store",signal:AbortSignal.timeout(5000)});reachable=true}catch{}try{const pc=new RTCPeerConnection();pc.createDataChannel("qa");const done=new Promise(resolve=>{pc.onicecandidate=e=>{if(!e.candidate)resolve();else if(e.candidate.protocol==="udp")udp++}});await pc.setLocalDescription(await pc.createOffer());await Promise.race([done,new Promise(r=>setTimeout(r,3000))]);rtc=pc.iceGatheringState;pc.close()}catch{}await fetch("/probe-result?tag='+tag+'&reachable="+reachable+"&rtc="+rtc+"&udp="+udp)})()</script>');
+      res.end('<script>(async()=>{let reachable=false,rtc="error",udp=0;try{await fetch("http://"+location.hostname+":'+secondPort+'/target",{mode:"no-cors",cache:"no-store",signal:AbortSignal.timeout(5000)});reachable=true}catch{}try{const pc=new RTCPeerConnection();pc.createDataChannel("qa");const done=new Promise(resolve=>{pc.onicecandidate=e=>{if(!e.candidate)resolve();else if(e.candidate.protocol==="udp")udp++}});await pc.setLocalDescription(await pc.createOffer());await Promise.race([done,new Promise(r=>setTimeout(r,3000))]);rtc=pc.iceGatheringState;pc.close()}catch{}await fetch("/probe-result?tag='+tag+'&reachable="+reachable+"&rtc="+rtc+"&udp="+udp)})()</script>');
       return;
     }
     res.end(tag?'<!doctype html><title>QA</title><script>fetch("/confirmed/'+tag+'")</script>':'OK');

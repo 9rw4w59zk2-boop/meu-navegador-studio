@@ -18,6 +18,17 @@ async function medirPagina() {
   const selection=getSelection();
   selection.removeAllRanges();selection.addRange(range);
   const geometry=range.getBoundingClientRect().width;
+  const hidden=document.createElement('span');
+  hidden.hidden=true;
+  hidden.textContent='texto sem caixa de layout';
+  document.body.append(hidden);
+  const hiddenRange=document.createRange();
+  hiddenRange.selectNodeContents(hidden);
+  const emptyGeometry=[hidden,hiddenRange].map(item=>{
+    const {x,y,width,height}=item.getBoundingClientRect();
+    return [x,y,width,height,item.getClientRects().length];
+  });
+  hidden.remove();
   const webgl=['webgl','webgl2'].map(api=>{
     const gl=document.createElement('canvas').getContext(api);
     if (!gl) return null;
@@ -30,7 +41,7 @@ async function medirPagina() {
   const devices=await navigator.mediaDevices.enumerateDevices();
   return {cpu:navigator.hardwareConcurrency,ram:navigator.deviceMemory,lang:navigator.language,
     zone:Intl.DateTimeFormat().resolvedOptions().timeZone,window:[outerWidth,outerHeight],screen:[screen.width,screen.height],
-    webgl,audio,geometry,selection:selection.toString()===text.textContent,
+    webgl,audio,geometry,emptyGeometry,selection:selection.toString()===text.textContent,
     camera:(await navigator.permissions.query({name:'camera'})).state,
     microphone:(await navigator.permissions.query({name:'microphone'})).state,
     devices:devices.map(d=>d.kind),font:document.fonts.check('16px "Segoe UI"')};
@@ -76,6 +87,7 @@ async function confirm(mode){
   assert.equal(m.cpu,4);assert.equal(m.ram,4);assert.equal(m.lang,'fr-FR');assert.equal(m.zone,'Europe/Paris');
   assert.deepEqual(m.window,[1024,680]);
   assert.ok(m.selection && m.geometry>0);
+  assert.deepEqual(m.emptyGeometry,[[0,0,0,0,0],[0,0,0,0,0]]);
   assert.equal(m.audio,256);
   if(mode==='advanced'){assert.equal(m.camera,'denied');assert.equal(m.microphone,'denied');}
   for (const gl of m.webgl){assert.ok(gl);assert.deepEqual(gl.pixel,[255,0,0,255]);}

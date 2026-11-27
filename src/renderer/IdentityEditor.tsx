@@ -438,9 +438,9 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           {external && <Card title="Acesso de sites à rede local">
             <label><input type="checkbox" checked={blockLocalNetwork} onChange={e=>{setMode('manual');setBlockLocalNetwork(e.target.checked);}}/>Bloquear pedidos de acesso à rede local e ao loopback</label>
             <small>Aplica-se às requisições sujeitas à permissão de rede local do Chromium. As portas do Windows continuam sob controle do sistema.</small>
-            <label>Portas bloqueadas pelo proxy<input value={portsText} placeholder="Ex.: 3389, 5900" onChange={e=>{setMode('manual');setPortsText(e.target.value);}}/></label>
+            <label>Portas TCP bloqueadas<input value={portsText} placeholder="Ex.: 3389, 5900" onChange={e=>{setMode('manual');setPortsText(e.target.value);}}/></label>
             <button type="button" onClick={()=>{setMode('manual');setPortsText(commonProtectedPorts.join(', '));}}>Usar lista sugerida</button>
-            <small>Requer proxy ao abrir. Bloqueia as portas de destino das conexões TCP intermediadas.</small>
+            <small>Bloqueia conexões TCP do perfil nessas portas, com ou sem proxy externo.</small>
           </Card>}
           <Card title="Conexão em tempo real">
             <Choices label="WebRTC" value={rtc} onChange={v=>setRtc(v as RtcPreference)} options={[

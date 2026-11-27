@@ -175,7 +175,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
           <span className="dica">{CAMPOS[chave].dica}</span>
         </label>)}
       </div>
-        <label className="campo">Portas bloqueadas pelo proxy<input value={portas} placeholder="Ex.: 3389, 5900" onChange={e=>setPortas(e.target.value)}/></label>
+        <label className="campo">Portas TCP bloqueadas<input value={portas} placeholder="Ex.: 3389, 5900" onChange={e=>setPortas(e.target.value)}/></label>
         <h3>Hardware e janela</h3>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
           <label className="campo">CPU divulgada

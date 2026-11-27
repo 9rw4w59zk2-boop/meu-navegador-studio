@@ -30,9 +30,9 @@ test('portas protegidas passam do Normal ao Avançado, sem perder valores',()=>{
   assert.deepEqual(lib.identidadeDaPredefinicao({...basic,portasProtegidas:[5900,3389]},true).protectedPorts,[3389,5900])
 })
 
-test('portas protegidas não são aceitas sem proxy',()=>{
-  const settings=lib.identidadeDaPredefinicao({...basic,portasProtegidas:[3389]},true)
-  assert.throws(()=>lib.assertRouteCompatible(settings,false),/exige proxy configurado/i)
+test('portas protegidas são aceitas com ou sem proxy',()=>{
+  const settings=lib.identidadeDaPredefinicao({...basic,portasProtegidas:[3389]},false)
+  assert.doesNotThrow(()=>lib.assertRouteCompatible(settings,false))
   assert.doesNotThrow(()=>lib.assertRouteCompatible(settings,true))
 })
 

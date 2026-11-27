@@ -1,7 +1,4 @@
-/** Portas de destino cuja conexão é recusada pelo intermediário de proxy do perfil.
- * NÃO é firewall do Windows; sem rota proxy o controle não pode ser aplicado.
- */
-export const missingPortProtectionRoute = 'Proteção de portas exige proxy configurado.';
+/** Portas de destino TCP recusadas pelo intermediário local do perfil. */
 export const commonProtectedPorts = [3389, 5900, 5800, 7070, 6568, 5938, 63333, 5901, 5902, 5903] as const;
 export function validateProtectedPorts(input: unknown): number[] | undefined {
   if (input === undefined) return undefined;

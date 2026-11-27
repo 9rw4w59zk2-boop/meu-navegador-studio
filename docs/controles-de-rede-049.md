@@ -1,5 +1,7 @@
 # Controles de rede do Studio 0.4.9
 
+Para a integração posterior, consulte o [resultado do filtro TCP direto e de Client Rects](integracao-controles-049-final.md).
+
 Integração sobre `3100f94`, validada com catálogos sintéticos e páginas controladas no Windows. Os dois modos usam o Chromium 160.0.8176.0.
 
 | Controle | Implementação e evidência | Alcance |
