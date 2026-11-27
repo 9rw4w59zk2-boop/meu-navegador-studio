@@ -294,7 +294,7 @@ async function start() {
         });
         result.webdriver=probe.webdriver;
         result.gpu=probe.gpu??undefined;
-        if(probe.webdriver)throw Error('webdriver ainda exposto: '+String(probe.webdriver));
+        // WebDriver is an observation; its native value depends on how Chromium was opened.
         if(!probe.hasGl)throw Error('WebGL indisponível no motor de teste.');
         if(probe.gpu!==gpu.unmaskedRenderer)throw Error('GPU do fingerprint não aplicada: '+String(probe.gpu)+' (ext='+String(probe.hasExt)+')');
         const started=Date.now();

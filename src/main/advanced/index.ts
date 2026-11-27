@@ -52,7 +52,7 @@ function enviarTela(canal:string,dado:unknown) {
  const window=services.getWindow();
  if(window&&!window.isDestroyed()&&!window.webContents.isDestroyed())window.webContents.send('advanced:event',{canal,args:[dado]});
 }
-const PERSIST_ACTIONS=new Set(['salvarConfig','definirSite','alterarSitesEmMassa','salvarProxies','adicionarProxies','repetirProxies','zerarContagem','adicionarSugestao','apagarSugestao','salvarFavoritoPerfil','apagarFavoritoPerfil','salvarLiveVps','removerLiveVps','marcarOperacoesRevisadas','salvarRede','salvarPcRemoto','removerPcRemoto','selecionarPcDestino','novoCodigo','iaAutoDesligar','iaConectar','iaImportarFluxo','iaApagarFluxo']);
+const PERSIST_ACTIONS=new Set(['salvarConfig','salvarPredefinicoesLocais','definirSite','alterarSitesEmMassa','salvarProxies','adicionarProxies','repetirProxies','zerarContagem','adicionarSugestao','apagarSugestao','salvarFavoritoPerfil','apagarFavoritoPerfil','salvarLiveVps','removerLiveVps','marcarOperacoesRevisadas','salvarRede','salvarPcRemoto','removerPcRemoto','selecionarPcDestino','novoCodigo','iaAutoDesligar','iaConectar','iaImportarFluxo','iaApagarFluxo']);
 const REMOTE_DENIED=new Set(['salvarRede','novoCodigo','salvarPcRemoto','removerPcRemoto','selecionarPcDestino','exportarBackupLocal','promptConfig','salvarPromptConfig','obsConfig','salvarObsConfig','abrirPastaLogs','abrirPastaGaleria','mostrarNaPasta','procurarPcs']);
 function estadoAtualizacao():InfoAtualizacao {
  const s=services.updater?.status()??{current:app.getVersion(),status:'unavailable' as const};
@@ -153,6 +153,17 @@ function programarEncerramento({ horas, acao }: EncerramentoCiclo) {
 const acoes: Record<string, (...args: any[]) => unknown> = {
   // configurações
   obterConfig: () => store.config,
+  listarPredefinicoesLocais: () => ({
+    predefinicoesPrivacidade:store.config.predefinicoesPrivacidade ?? [],
+    predefinicaoPrivacidadePadrao:store.config.predefinicaoPrivacidadePadrao ?? 'anonimo'
+  }),
+  salvarPredefinicoesLocais: (pedido:unknown) => {
+    if(!pedido || typeof pedido!=='object' || Array.isArray(pedido) ||
+       Object.keys(pedido).some(k=>!['predefinicoesPrivacidade','predefinicaoPrivacidadePadrao'].includes(k)))
+      throw Error('Preferências de privacidade inválidas.');
+    store.setConfig(validateConfig(pedido,store.config));
+    return true;
+  },
   salvarConfig: (parcial: Partial<Configuracoes>) => {
     const antes = store.config
     const cfg = store.setConfig(validateConfig(parcial,antes))
@@ -628,6 +639,7 @@ async function adicionarNovos(n: number) {
 
 // Ações que sempre rodam NESTE PC, mesmo no modo Principal.
 const LOCAIS = new Set([
+  'listarPredefinicoesLocais','salvarPredefinicoesLocais',
   'versao', 'edicao', 'estadoAtualizacao', 'verificarAtualizacao', 'atualizarAgora', 'estadoAtualizacaoOutro', 'atualizarOutroPc',
   'rede', 'salvarRede', 'procurarPcs', 'novoCodigo', 'salvarPcRemoto', 'removerPcRemoto', 'selecionarPcDestino',
   'listarFavoritosPerfis', 'salvarFavoritoPerfil', 'apagarFavoritoPerfil',

@@ -5,11 +5,16 @@ export async function applyMedia(context:BrowserContext,policy:MediaPolicy) {
   const blocked=mediaKinds.filter(key=>policy[key]==='block');
   if (!blocked.length) return;
   const browser=context.browser();
-  if (!browser) throw Error('Mídia: processo indisponível.');
+
   // The default context of this external browser process belongs to exactly one UUID.
   // Keep the browser-level session attached across tabs. Detaching releases overrides.
-  const controller=await browser.newBrowserCDPSession();
-  for(const name of blocked) await controller.send('Browser.setPermission',{permission:{name},setting:'denied'});
+  try {
+    if (!browser) throw Error('Processo indisponível.');
+    const controller=await browser.newBrowserCDPSession();
+    for(const name of blocked) await controller.send('Browser.setPermission',{permission:{name},setting:'denied'});
+  } catch(cause) {
+    throw Object.assign(new Error('Mídia: não foi possível aplicar o bloqueio solicitado.',{cause}),{code:'STUDIO_PERMISSION_REQUIRED'});
+  }
 }
 
 export async function resetMediaSites(page:Page) {

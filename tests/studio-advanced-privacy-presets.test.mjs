@@ -5,6 +5,7 @@ import {build} from 'esbuild'
 const result = await build({
   stdin: {
     contents: `export * from './src/shared/advanced/privacidade';
+      export { localNetworkPermissions } from './src/main/normal-preferences';
       export { validateConfig, validateCreation } from './src/main/advanced/validation';
       export { configuracaoFavorito } from './src/shared/advanced/favoritos';`,
     resolveDir: process.cwd(), loader: 'ts'
@@ -61,4 +62,44 @@ test('cada novo lote e favorito guardam os ajustes escolhidos; ajustes incomplet
   assert.deepEqual(mod.configuracaoFavorito(lote).ajustesPrivacidade,custom)
   assert.throws(()=>mod.validateCreation({...lote,ajustesPrivacidade:undefined}),/Defina os controles/)
   assert.throws(()=>mod.validateCreation({...lote,privacidade:'anonimo'}),/exigem o modo personalizado/)
+})
+
+test('predefinições antigas mantêm política da rota e permissões existentes',()=>{
+  const {rtc,localizacao,redeLocal,...legado}=mod.AJUSTES_DESLIGADOS
+  assert.deepEqual(mod.validarAjustesPrivacidade(legado),mod.AJUSTES_DESLIGADOS)
+  assert.equal(mod.identidadeDaPredefinicao(legado,true).webRTC,'proxyOnly')
+  assert.throws(()=>mod.validarAjustesPrivacidade({...legado,rtc:'unknown'}))
+})
+
+test('bloqueios e permissões sobrevivem à serialização da predefinição',()=>{
+  const ajustes={...mod.AJUSTES_DESLIGADOS,rtc:'blocked',localizacao:'block',graficos:'block'}
+  const perfil=mod.identidadeDaPredefinicao(JSON.parse(JSON.stringify(ajustes)),false)
+  assert.equal(perfil.webRTC,'blocked')
+  assert.equal(perfil.geolocation,'block')
+  assert.deepEqual(perfil.restrictions,['webgpu'])
+  assert.throws(()=>mod.identidadeDaPredefinicao({...ajustes,rtc:'default'},true),/sem proxy/)
+  assert.throws(()=>mod.identidadeDaPredefinicao({...ajustes,rtc:'proxyOnly'},false),/rota/)
+})
+
+test('restrição de rede local preserva permissões por origem e restaura os padrões anteriores', async t=>{
+  const {mkdtemp,mkdir,writeFile,readFile,rm}=await import('node:fs/promises')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const root=await mkdtemp(join(tmpdir(),'studio-permissoes-'))
+  t.after(()=>rm(root,{recursive:true,force:true}))
+  await mkdir(join(root,'Default'))
+  const file=join(root,'Default','Preferences')
+  const defaults={loopback_network:3,other:1}
+  const original={profile:{default_content_setting_values:defaults}}
+  await writeFile(file,JSON.stringify(original))
+  await mod.localNetworkPermissions(root,true)
+  const stored=JSON.parse(await readFile(file,'utf8')).profile.default_content_setting_values
+  assert.deepEqual(stored,{other:1,local_network_access:2,local_network:2,loopback_network:2})
+  await mod.localNetworkPermissions(root,true)
+  await mod.localNetworkPermissions(root,false)
+  assert.deepEqual(JSON.parse(await readFile(file,'utf8')),original)
+  original.profile.content_settings={exceptions:{local_network:{'https://site.invalid,*':{setting:1}}}}
+  await writeFile(file,JSON.stringify(original))
+  await assert.rejects(mod.localNetworkPermissions(root,true),/permissões por site/)
+  assert.deepEqual(JSON.parse(await readFile(file,'utf8')),original)
 })

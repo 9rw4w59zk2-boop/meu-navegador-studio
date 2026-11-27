@@ -55,10 +55,9 @@ export async function criarPerfil(nome:string,options:{sistema:string;etiqueta?:
 }
 export async function trocarProxyDoPerfil(id:string,proxy:Proxy|null) {
   owned(id);const r=runtime(),draft=proxyDraft(proxy);
-  // Remove only a policy explicitly depending on the previous proxy when the user removes that route.
   const identity=r.store.identity(id).requested;
   if(!proxy && identity.mode==='manual' && identity.ipRegion?.requireProxy)throw Error('A região do perfil exige um proxy. Selecione outra rota.');
-  if(!proxy && identity.mode==='manual' && identity.webRTC==='proxyOnly')r.profiles.setIdentity(id,{...identity,webRTC:'inherit'});
+  if(!proxy && identity.mode==='manual' && identity.webRTC==='proxyOnly')throw Error('WebRTC Somente proxy exige uma rota. Escolha outro proxy antes de continuar.');
   try{return await r.profiles.setProxy(id,draft.endpoint,draft.auth,parentWindow());}finally{if(typeof draft.auth==='object')r.profiles.paste.discard(draft.auth.ticket);}
 }
 export async function abrirNavegador(id:string):Promise<Browser> {

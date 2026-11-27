@@ -9,7 +9,10 @@ export interface AjustesPrivacidade {
   webglImage: 'noise' | 'off'
   webglMetadata: 'mask' | 'off'
   fontes: 'on' | 'off'
-  graficos: 'on' | 'off'
+  graficos: 'on' | 'off' | 'block'
+  redeLocal: 'off' | 'block'
+  rtc: 'route' | 'default' | 'blocked' | 'proxyOnly' | 'disable_non_proxied_udp'
+  localizacao: 'native' | 'ask' | 'block'
   hardware: 'on' | 'off'
 }
 
@@ -21,11 +24,11 @@ export interface PredefinicaoPrivacidade {
 
 export const AJUSTES_REFORCADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   canvas: 'noise', audio: 'noise', webglImage: 'noise', webglMetadata: 'off',
-  fontes: 'on', graficos: 'on', hardware: 'off'
+  fontes: 'on', graficos: 'on', hardware: 'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 export const AJUSTES_DESLIGADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   canvas: 'off', audio: 'off', webglImage: 'off', webglMetadata: 'off',
-  fontes: 'off', graficos: 'off', hardware: 'off'
+  fontes: 'off', graficos: 'off', hardware: 'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 
 const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K][] } = {
@@ -34,18 +37,21 @@ const OPÇÕES: { [K in keyof AjustesPrivacidade]: readonly AjustesPrivacidade[K
   webglImage: ['noise', 'off'],
   webglMetadata: ['mask', 'off'],
   fontes: ['on', 'off'],
-  graficos: ['on', 'off'],
+  graficos: ['on', 'off', 'block'],
+  redeLocal: ['off','block'],
+  rtc: ['route', 'default', 'blocked', 'proxyOnly', 'disable_non_proxied_udp'],
+  localizacao: ['native', 'ask', 'block'],
   hardware: ['on', 'off']
 }
 
 export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
-  const dados = entrada as Record<string, unknown>
+  const dados: Record<string, unknown> = { redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
   if (Object.keys(dados).length !== Object.keys(OPÇÕES).length ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
-  return { ...entrada } as AjustesPrivacidade
+  return dados as unknown as AjustesPrivacidade
 }
 
 export function validarPredefinicoesPrivacidade(entrada: unknown): PredefinicaoPrivacidade[] {
@@ -72,10 +78,13 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
   const ajustes = validarAjustesPrivacidade(entrada)
   // Todos os controles em Off equivalem ao padrão nativo quando não há proxy.
   // O validador rejeita um modo manual sem nenhuma preferência ativa.
-  if (!comProxy && Object.entries(ajustes).every(([, valor]) => valor === 'off'))
+  if (comProxy && ajustes.rtc === 'default') throw new Error('WebRTC Real exige uma rota sem proxy.')
+  if (!comProxy && ajustes.rtc === 'proxyOnly') throw new Error('WebRTC Somente proxy exige uma rota configurada.')
+  if (!comProxy && Object.entries(ajustes).every(([key, value]) => value === AJUSTES_DESLIGADOS[key as keyof AjustesPrivacidade]))
     return validateIdentity({ version: 1, mode: 'automatic' })
   const noise: ('canvas' | 'audio' | 'webglExport')[] = []
-  const restrictions: ('canvasReadback' | 'offlineAudio')[] = []
+  const restrictions: ('canvasReadback' | 'offlineAudio' | 'webgpu')[] = []
+  if (ajustes.graficos === 'block') restrictions.push('webgpu')
   if (ajustes.canvas === 'noise') noise.push('canvas')
   if (ajustes.canvas === 'block') restrictions.push('canvasReadback')
   if (ajustes.audio === 'noise') noise.push('audio')
@@ -86,7 +95,9 @@ export function identidadeDaPredefinicao(entrada: AjustesPrivacidade, comProxy: 
   if (noise.includes('audio')) individualNoise.push('audio')
   return validateIdentity({
     version: 1, mode: 'manual', languages: [], referenceTimeZone: null,
-    webRTC: comProxy ? 'proxyOnly' : 'inherit',
+    webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,
+    ...(ajustes.redeLocal === 'block' ? {blockLocalNetwork:true} : {}),
+    ...(ajustes.localizacao !== 'native' ? { geolocation: ajustes.localizacao } : {}),
     ...(noise.length ? { noise } : {}),
     ...(restrictions.length ? { restrictions } : {}),
     ...(individualNoise.length ? { individualNoise } : {}),

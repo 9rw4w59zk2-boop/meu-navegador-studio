@@ -59,3 +59,9 @@ test('após o Chromium abrir, falha de Tela/Fontes não manda fechar a janela', 
     launched: true, closing: false, browserUnavailable: true
   }), false)
 })
+
+test('bloqueio obrigatório de mídia sem confirmação impede navegar',()=>{
+  const failure=Object.assign(new Error('Mídia: não foi possível aplicar o bloqueio solicitado.'),{code:'STUDIO_PERMISSION_REQUIRED'})
+  assert.equal(mod.keepChromiumAfterLaunchFailure(failure,{launched:true}),false)
+  assert.equal(mod.startupFailureDetail(failure),failure.message)
+})

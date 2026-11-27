@@ -1,3 +1,5 @@
+import {PredefinicoesPrivacidade} from './advanced/telas/PredefinicoesPrivacidade';
+import {identidadeDaPredefinicao, validarPredefinicoesPrivacidade, type PredefinicaoPrivacidade} from '../shared/advanced/privacidade';
 import {Card,Choices,More,type EditorTab} from './editor-controls';
 import { chooseGraphicsPreset, gpuCapabilityReferences, resolveGraphicsPreset, type GraphicsPreset } from '../shared/gpu-capabilities';
 import {drawLocalWebgl} from '../shared/local-webgl-catalog';
@@ -60,6 +62,7 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
   const [virtualAudio,setVirtualAudio]=useState({inputs:3,outputs:3});
   const [virtualCameras,setVirtualCameras]=useState<number>();
   const [sansFamily,setSansFamily]=useState<FallbackFamily|''>('');
+  const [blockLocalNetwork,setBlockLocalNetwork]=useState(false);
   const [blockThirdParty,setBlockThirdParty]=useState(false);
   const [geoSites,setGeoSites]=useState('');
   const [locationPolicy,setLocationPolicy] = useState<LocationPolicy | ''>('');
@@ -79,6 +82,35 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
   const [titleFromProfile,setTitleFromProfile]=useState(false);
   const [startupPages,setStartupPages]=useState('');
   const [zone, setZone] = useState('');
+  const [presets,setPresets]=useState<PredefinicaoPrivacidade[]>([]);
+  const [presetsReady,setPresetsReady]=useState(false);
+  const [presetDefault,setPresetDefault]=useState('anonimo');
+  const [presetNotice,setPresetNotice]=useState('');
+  useEffect(()=>{
+    if(profile.id || profile.engine!=='privacy160')return;
+    let active=true;
+    window.desktop.advanced.call('listarPredefinicoesLocais',[]).then(raw=>{
+      const items=validarPredefinicoesPrivacidade(raw.predefinicoesPrivacidade);
+      if(active){setPresets(items);setPresetDefault(raw.predefinicaoPrivacidadePadrao);setPresetsReady(true);}
+    }).catch(()=>{if(active)setPresetNotice('Não foi possível carregar as predefinições locais.');});
+    return ()=>{active=false;};
+  },[profile.id,profile.engine]);
+  function applyPrivacyPreset(preset:PredefinicaoPrivacidade) {
+    try {
+      const requested=identidadeDaPredefinicao(preset.ajustes,proxied);
+      const policy=requested.mode==='manual'?requested:undefined;
+      setMode('manual');
+      setNoise(policy?.noise??[]);setSavedNoise(policy??{});
+      setRestrictions(current=>[...current.filter(key=>key==='webgl2'),...(policy?.restrictions??[])]);
+      setBlockLocalNetwork(!!policy?.blockLocalNetwork);
+      setRtc(policy?.webRTC??'inherit');setLocationPolicy(policy?.geolocation??'');setGeoSites('');
+      setReduceGraphics(!!policy?.graphics);setCompatibleGraphics(false);setNativeWebglInfo(false);
+      setMaskWebgl(!!policy?.maskWebgl);setLabels(undefined);setLocalWebgl(undefined);
+      setReduceFonts(!!policy?.fonts);setExtraFonts([]);
+      setLimits(hardwareLimits(policy?.hardware));
+      setPresetNotice('Predefinição aplicada ao formulário: '+preset.nome+'. Você pode ajustar antes de criar.');
+    }catch(e){setPresetNotice(e instanceof Error?e.message:'Falha ao aplicar a predefinição.');}
+  }
   const fixed=useRef(new Set<string>());
   const [replaceFixed,setReplaceFixed]=useState(false);
   const [ready, setReady] = useState(false);
@@ -87,7 +119,7 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
   function restoreManual(settings:ManualSettings) {
     fixed.current.clear();
     setLanguages(settings.languages.join(', '));
-    setRtc(settings.webRTC);setUiLanguage(settings.uiLanguage??'');setMaximized(!!settings.launchFlags?.includes('--start-maximized'));
+    setBlockLocalNetwork(!!settings.blockLocalNetwork);setRtc(settings.webRTC);setUiLanguage(settings.uiLanguage??'');setMaximized(!!settings.launchFlags?.includes('--start-maximized'));
     const hw=hardwareLimits(settings.hardware);
     setLimits(hw);
     if(hw.cpu!==null)fixed.current.add('cpu');
@@ -146,7 +178,7 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
   }, [profile.id]);
 
   function onlyDisclosurePreferences(current = restrictions) {
-    return !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
+    return !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
       !display.size && !display.scale && display.screen === 'monitor';
   }
   function drawFontList() {
@@ -185,7 +217,7 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
     const launchFlags=mode==='manual' && args.length ? launchArguments(args) : undefined;
     const settings: IdentitySettings = mode === 'automatic' ? { version: 1, mode } : {
       version: 1, mode, languages: languages.trim() ? languages.split(',').map(tag => tag.trim()) : [],
-      ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
+      ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
       ...(nativeWebglInfo?{nativeWebglInfo:true}:{}),
       ...(maskWebgl?{maskWebgl:true,...(labels?{webglLabels:labels}:{})}:{}),
       ...resolveNoise(noise,savedNoise),
@@ -282,7 +314,23 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
               <label>{profile.engine === 'privacy160' ? 'Fuso horário IANA' : 'Fuso horário de referência'}<input disabled={zoneIp} value={zone} placeholder="America/Sao_Paulo" onChange={e => setZone(e.target.value)}/></label>
               </div><More label="Como definir as preferências regionais"><small>Informe os idiomas em ordem, separados por vírgula. Para separar a interface dos sites, escolha um único idioma de conteúdo.</small><small>{profile.engine === 'privacy160' ? 'Deixe em branco para usar o fuso nativo.' : 'O Inspector compara essa referência com o fuso real do sistema.'}</small>
             </More></Card>);
-  if(tab==='Geral')return external ? <Card title="Região do perfil"><fieldset disabled={!ready || saving || profile.open}>{regionalChoice}</fieldset>{!draft && <footer><button disabled={!ready||saving||profile.open} onClick={save}>Salvar região</button></footer>}</Card> : null;
+  if(tab==='Geral')return external ? <>{draft && !profile.id && <Card title="Predefinição de privacidade">
+      {presets.length>0 ? <label>Aplicar predefinição pessoal<select value="" disabled={!ready || saving} onChange={e=>{
+        const preset=presets.find(item=>item.id===e.target.value);if(preset)applyPrivacyPreset(preset);
+      }}><option value="">Escolher configuração</option>{presets.map(p=><option key={p.id} value={p.id}>{p.nome}</option>)}</select></label>
+      : <small>Crie uma predefinição em Avançado → Configurações → Privacidade / Fingerprint.</small>}
+      {presetsReady && <More label="Gerenciar predefinições pessoais"><PredefinicoesPrivacidade
+        cfg={{predefinicoesPrivacidade:presets,predefinicaoPrivacidadePadrao:presetDefault}}
+        salvar={async changes=>{
+          try{
+            await window.desktop.advanced.call('salvarPredefinicoesLocais',[changes]);
+            const cfg=await window.desktop.advanced.call('listarPredefinicoesLocais',[]);
+            setPresets(validarPredefinicoesPrivacidade(cfg.predefinicoesPrivacidade));
+            setPresetDefault(cfg.predefinicaoPrivacidadePadrao);return true;
+          }catch{return false;}
+        }}/></More>}
+      {presetNotice && <p role="status">{presetNotice}</p>}
+    </Card>}<Card title="Região do perfil"><fieldset disabled={!ready || saving || profile.open}>{regionalChoice}</fieldset>{!draft && <footer><button disabled={!ready||saving||profile.open} onClick={save}>Salvar região</button></footer>}</Card></> : null;
   if(tab==='Proxy')return external && draft ? <fieldset disabled={!ready || saving}><Card title="Região do perfil">{regionalChoice}</Card></fieldset> : null;
   return <form className="identity-form" onSubmit={save}>
     <fieldset disabled={!ready || saving || profile.open}>
@@ -358,11 +406,20 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
             </More>
           </Card>
           {hardwareControls}
+          <More label="MAC, nome do dispositivo e geometria do texto">
+            <small>O Studio não altera o endereço MAC nem o nome do computador. Uma página comum não recebe esses identificadores diretamente. Permissões de mídia podem liberar rótulos de dispositivos.</small>
+            <small>A seleção e a edição usam a geometria nativa do texto. Este motor não oferece um modo Noise geral para Client Rects.</small>
+          </More>
         </>}
         {tab==='Privacidade e Rede' && <>
+          {external && <Card title="Acesso de sites à rede local">
+            <label><input type="checkbox" checked={blockLocalNetwork} onChange={e=>{setMode('manual');setBlockLocalNetwork(e.target.checked);}}/>Bloquear pedidos de acesso à rede local e ao loopback</label>
+            <small>Aplica-se às requisições sujeitas à permissão de rede local do Chromium. As portas do Windows continuam sob controle do sistema.</small>
+          </Card>}
           <Card title="Conexão em tempo real">
             <Choices label="WebRTC" value={rtc} onChange={v=>setRtc(v as RtcPreference)} options={[
               {value:'altered',label:'Alterado',disabled:true},{value:'default',label:'Real',disabled:proxied},
+              {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
               {value:'blocked',label:'Desativado',disabled:!external},{value:'proxyOnly',label:'Somente proxy'}
             ]}/>
             <small>Alterado indisponível: o motor não substitui o IP anunciado. {proxied?'Real exige uma rota direta.':rtc==='proxyOnly'?'Cadastre um proxy antes de abrir o perfil.':''} {!external && 'Desativado exige o motor externo.'}</small>
@@ -483,6 +540,10 @@ export function IdentityEditor({ profile, done, workingChanged,installedVersion,
           {tab==='Outros' && external && <>
             <Card title="Sistema e idioma"><div className="setting-value"><strong>Sistema operacional</strong><span>Windows · nativo</span></div>{interfaceLanguage}</Card>
             {hardwareControls}
+          <More label="MAC, nome do dispositivo e geometria do texto">
+            <small>O Studio não altera o endereço MAC nem o nome do computador. Uma página comum não recebe esses identificadores diretamente. Permissões de mídia podem liberar rótulos de dispositivos.</small>
+            <small>A seleção e a edição usam a geometria nativa do texto. Este motor não oferece um modo Noise geral para Client Rects.</small>
+          </More>
             <Card title="Inicialização">
               <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Nome do perfil na janela</label>
               <label>Abas HTTPS adicionais na abertura<textarea rows={2} value={startupPages} onChange={e=>setStartupPages(e.target.value)} placeholder="Uma URL por linha"/></label>

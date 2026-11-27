@@ -17,17 +17,24 @@ const CAMPOS: { [K in keyof AjustesPrivacidade]: { titulo: string, dica: string,
     {value:'mask',label:'Mask'}, {value:'off',label:'Off'}] },
   fontes: { titulo: 'Fontes reduzidas', dica: 'On limita famílias de fontes anunciadas.', opcoes: [
     {value:'on',label:'On'}, {value:'off',label:'Off'}] },
-  graficos: { titulo: 'Informações gráficas reduzidas', dica: 'On limita a identificação gráfica divulgada.', opcoes: [
-    {value:'on',label:'On'}, {value:'off',label:'Off'}] },
+  graficos: { titulo: 'WebGPU', dica: 'Reduzido limita os identificadores gráficos. Bloquear impede obter um adaptador WebGPU.', opcoes: [
+    {value:'off',label:'Real'}, {value:'on',label:'Reduzido'}, {value:'block',label:'Bloquear'}] },
+  redeLocal: { titulo: 'Acesso de sites à rede local', dica: 'Aplica as permissões de rede local e loopback do Chromium.', opcoes: [
+    {value:'off',label:'Padrão do Chromium'}, {value:'block',label:'Bloquear'}] },
+  rtc: { titulo: 'WebRTC', dica: 'A restrição de UDP se aplica a conexões fora do proxy. Real exige uma rota direta.', opcoes: [
+    {value:'route',label:'Seguir a rota'}, {value:'default',label:'Real'}, {value:'disable_non_proxied_udp',label:'Restringir UDP fora do proxy'},
+    {value:'blocked',label:'Desativado'}, {value:'proxyOnly',label:'Somente proxy'}] },
+  localizacao: { titulo: 'Permissão de localização', dica: 'O site e o Windows também podem exigir consentimento.', opcoes: [
+    {value:'native',label:'Usar permissões existentes'}, {value:'ask',label:'Perguntar'}, {value:'block',label:'Bloquear'}] },
   hardware: { titulo: 'Hardware reportado reduzido', dica: 'On informa limites menores de CPU e memória, sem alterar o hardware real.', opcoes: [
     {value:'on',label:'On'}, {value:'off',label:'Off'}] }
 }
 
 export const RESUMO_PRIVACIDADE = (ajustes: AjustesPrivacidade) =>
-  `Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware}`
+  `Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware} · Rede local: ${ajustes.redeLocal==='block'?'Bloquear':'Padrão'} · WebRTC: ${CAMPOS.rtc.opcoes.find(o=>o.value===(ajustes.rtc??'route'))?.label} · Localização: ${CAMPOS.localizacao.opcoes.find(o=>o.value===(ajustes.localizacao??'native'))?.label}`
 
 export function PredefinicoesPrivacidade({ cfg, salvar }: {
-  cfg: Configuracoes
+  cfg: Pick<Configuracoes,'predefinicoesPrivacidade'|'predefinicaoPrivacidadePadrao'>
   salvar: (parcial: Partial<Configuracoes>) => Promise<boolean>
 }) {
   const lista = cfg.predefinicoesPrivacidade ?? []
@@ -40,7 +47,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
   const editar = (item?: PredefinicaoPrivacidade) => {
     setIdEditando(item?.id ?? '')
     setNome(item?.nome ?? '')
-    setAjustes({...(item?.ajustes ?? AJUSTES_REFORCADOS)})
+    setAjustes(validarAjustesPrivacidade(item?.ajustes ?? AJUSTES_REFORCADOS))
     setAviso('')
   }
   const guardar = async () => {
@@ -79,7 +86,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
   return <section className="painel">
     <h2>Minhas predefinições de privacidade</h2>
     <p className="dica">Crie uma configuração com seu nome e escolha cada controle. Depois, selecione-a como padrão para novos perfis ou escolha outra na aba Criação. Não altera perfis existentes.</p>
-    <label className="campo">Usar por padrão nas próximas criações
+    <label className="campo">Usar por padrão nas próximas criações do Avançado
       <select aria-label="Predefinição padrão de privacidade" value={padrao} disabled={salvando}
         onChange={event=>void salvar({predefinicaoPrivacidadePadrao:event.target.value})}>
         <option value="anonimo">Privacidade reforçada (atual)</option>
@@ -122,6 +129,6 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       </div>
     </div>}
     {aviso && <p role="status" className="dica">{aviso}</p>}
-    <span className="dica">Os nomes Noise, Mask, On, Off e Block só aparecem onde o Chromium 160 possui suporte real. Opções de outros motores não são simuladas.</span>
+    <span className="dica">A predefinição registra as escolhas solicitadas. Consulte o Inspector do perfil aberto para conferir as medições disponíveis.</span>
   </section>
 }

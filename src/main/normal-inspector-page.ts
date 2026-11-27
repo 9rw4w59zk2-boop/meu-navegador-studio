@@ -18,7 +18,7 @@ export function normalInspectorPage(input: {id:string; profile?:ProfileDiagnosti
   return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Inspector</title>
 <h1>Inspector · Abertura normal</h1><p>Leituras desta página e do seu pedido HTTP. As medições instrumentadas ficam no laboratório.</p>
 <pre id="result"></pre>
-<section><h2>Permissões desta origem</h2><button type="button" id="measure-permissions">Conferir localização, câmera e microfone</button>
+<section><h2>Permissões desta origem</h2><button type="button" id="measure-permissions">Conferir permissões desta origem</button>
 <pre id="permission-result" aria-live="polite"></pre></section>
 <section><h2>Versão e plataforma</h2><button type="button" id="measure-agent">Comparar com os cabeçalhos HTTP</button>
 <pre id="agent-result" aria-live="polite"></pre></section>
@@ -46,7 +46,7 @@ get('measure-permissions').addEventListener('click',async()=>{
   const values={granted:'Permitido',denied:'Negado',prompt:'Aguardando autorização'};
   const observed=new Map();
   const render=()=>{get('permission-result').textContent=[...observed.values()].join('\\n');};
-  for(const [name,label] of [['geolocation','Localização'],['camera','Câmera'],['microphone','Microfone']]){
+  for(const [name,label] of [['geolocation','Localização'],['camera','Câmera'],['microphone','Microfone'],['local-network','Rede local'],['loopback-network','Loopback'],['local-network-access','Acesso à rede local (legado)']]){
     try{
       const status=await navigator.permissions.query({name});
       if(measurement.signal.aborted)return;

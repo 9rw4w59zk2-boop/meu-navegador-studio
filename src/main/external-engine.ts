@@ -1,3 +1,4 @@
+import {localNetworkPermissions} from './normal-preferences';
 import {useEngine} from './engine-usage';
 import {backgroundArguments,type ProfileLaunchOptions} from './background-policy';
 import {assertContextAvailable,contextUnavailableReason,BrowserUnavailableError,isBrowserUnavailableError,type BrowserUnavailableReason} from './automation-lifecycle';
@@ -309,14 +310,11 @@ export class ExternalEngine {
     const releaseUse=useEngine(checkedBinary);
     try {
     const linuxArgs=process.platform==='win32'?[]:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader-webgl'];
-    const stealthArgs=['--disable-blink-features=AutomationControlled'];
-    // Utility stays on Playwright launch (headless init). Navigation uses spawn+CDP
-    // so iphey does not see Playwright's remote-debugging-pipe ("jungle"), while
-    // still avoiding DeviceMetricsOverride viewport/screen that closed Chromium.
+    // Navigation attaches to the existing persistent browser context.
     void display;
     if(purpose==='utility'){
       const context=await chromium.launchPersistentContext(folder,{executablePath:checkedBinary,chromiumSandbox:process.platform==='win32',ignoreDefaultArgs:true,
-        args:[...args,...backgroundArgs,...linuxArgs,...stealthArgs,'--remote-debugging-pipe','--headless=new','about:blank'],env,headless:false,
+        args:[...args,...backgroundArgs,...linuxArgs,'--remote-debugging-pipe','--headless=new','about:blank'],env,headless:false,
         viewport:null, timeout: 120000,
         ...(manual?.launchFlags?.includes('--force-dark-mode') ? {colorScheme:null} : {}),
         ...(manual?.launchFlags?.includes('--force-prefers-reduced-motion') ? {reducedMotion:null} : {}),
@@ -327,8 +325,8 @@ export class ExternalEngine {
       return context;
     }
     const port=await this.freeLoopbackPort();
-    const launchArgs=[...args,...backgroundArgs,...linuxArgs,...stealthArgs,
-      '--remote-debugging-port='+port,'--remote-allow-origins=*','about:blank'];
+    const launchArgs=[...args,...backgroundArgs,...linuxArgs,
+      '--remote-debugging-port='+port,'--remote-debugging-address=127.0.0.1','about:blank'];
     const child=spawn(checkedBinary,launchArgs,{env,stdio:'ignore',windowsHide:false});
     try{
       await this.waitForCdp(port,child);
@@ -345,7 +343,7 @@ export class ExternalEngine {
         void browser.close().catch(()=>undefined);
       };
       context.once('close',stop);browser.once('disconnected',stop);
-      await this.applyControlStealth(context,manual);
+      await this.applyHostGraphicsSettings(context,manual);
       return context;
     }catch(error){
       try{child.kill();}catch{ /* ignore */ }
@@ -353,24 +351,7 @@ export class ExternalEngine {
     }
     } catch(error){releaseUse();throw error;}
   }
-  private async applyControlStealth(context:BrowserContext,manual:Extract<IdentitySettings,{mode:'manual'}>|undefined){
-    // Hide CDP automation without touching WebGL prototypes on Windows — JS
-    // getParameter hooks are a common "Masking detected" signal on Pixelscan.
-    await context.addInitScript(()=>{
-      try{
-        Object.defineProperty(Navigator.prototype,'webdriver',{get:()=>undefined,configurable:true});
-      }catch{ /* keep launch alive if the page already locked the property */ }
-      try{
-        // Reduce common automation leftovers that iphey maps to "jungle".
-        const nav=navigator as Navigator & {webdriver?:boolean};
-        if('webdriver' in nav){
-          try{delete (nav as {webdriver?:boolean}).webdriver;}catch{ /* ignore */ }
-        }
-        if(!(window as {chrome?:unknown}).chrome){
-          (window as {chrome?:object}).chrome={runtime:{}};
-        }
-      }catch{ /* never abort launch for stealth */ }
-    });
+  private async applyHostGraphicsSettings(context:BrowserContext,manual:Extract<IdentitySettings,{mode:'manual'}>|undefined){
     // Host Chrome (Linux CI) has no Privacy160DeclaredWebGL; patch only there.
     if(process.platform==='win32')return;
     const labels=manual?.webglLabels;
@@ -555,6 +536,7 @@ export class ExternalEngine {
         const index=args.findIndex(arg=>arg.startsWith('--enable-features='));
         if(index>=0)args[index]+=','+features.join(',');else args.push('--enable-features='+features.join(','));
       }
+      await localNetworkPermissions(folder,!!manual?.blockLocalNetwork);
       await normalNetworkPreferences(folder,manual?.dns,manual?.geolocation,manual?.fallbackEncoding,manual?.locationOrigins);
       await normalLanguages(folder,!!lang);
       await normalFont(folder,manual?.sansFamily);
@@ -703,38 +685,22 @@ export class ExternalEngine {
     } catch (error) {
       log('lab-skip-download-behavior ' + (error instanceof Error ? error.message : error));
     }
-    try {
-      const media = this.store.media(id);
-      await applyMedia(context, media);
-      meta.media = media;
-    } catch (error) {
-      log('lab-skip-media ' + (error instanceof Error ? error.message : error));
-    }
+    const media = this.store.media(id);
+    await applyMedia(context, media);
+    meta.media = media;
     await entry.bridge?.attach(context);
     if (isReleased() || entry.controlEnded) throw new BrowserUnavailableError(entry.controlEnded ?? 'context-closed');
     const tab = context.pages().find((p) => !p.isClosed()) ?? await context.newPage();
     // Soft version stamp only — do not navigate chrome://version (can kill CEF).
-    entry.version = meta.version = process.platform === 'win32' ? supportedVersion : 'linux-host';
+    entry.version = meta.version = context.browser()!.version();
     meta.runtime = {
       profileId: id,
       engine: 'privacy160',
       version: entry.version,
-      executable: this.executable,
-      source: 'abertura rápida do modo Avançado (sem chrome://version)',
+      executable: this.launchedExecutable.get(context) ?? this.executable,
+      source: 'Versão informada pelo navegador conectado na abertura do Avançado',
     };
-    if (layout) {
-      const screen = dimensions(layout.screen);
-      meta.appliedDisplay = {
-        width: screen.width,
-        height: screen.height,
-        state: 'normal',
-        scale: 1,
-        screenWidth: screen.width,
-        screenHeight: screen.height,
-        availWidth: screen.width,
-        availHeight: screen.height,
-      };
-    }
+    // The configured layout is available via requested. Only the Inspector can report a measured layout.
     const home = profile.home || 'about:blank';
     await tab.goto(home, { waitUntil: 'commit', timeout: 15000 }).catch(() => {
       /* Chromium shows its own error page */
@@ -781,7 +747,10 @@ export class ExternalEngine {
       validateRegionalLocale(meta.requested);
       const assets = entry.assets = await serveInspector(meta);
       const folder = this.folder(id);
-      await normalNetworkPreferences(folder);
+      await localNetworkPermissions(folder,entry.requested.mode==='manual' && !!entry.requested.blockLocalNetwork);
+      const location=entry.requested.mode==='manual'?entry.requested.geolocation:undefined;
+      const origins=entry.requested.mode==='manual'?entry.requested.locationOrigins:undefined;
+      await normalNetworkPreferences(folder,undefined,location==='allow'&&!origins?.length?undefined:location,undefined,origins);
       await normalLanguages(folder,false);
       await normalFont(folder,undefined,true);
       await applyScriptFonts(folder,entry.requested.mode==='manual' && !!entry.requested.scriptFonts);

@@ -1,3 +1,7 @@
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {join} from 'node:path';
+import {readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {once} from 'node:events';
@@ -7,22 +11,22 @@ import {isolatedStudio} from './isolated-studio.mjs';
 const visits=new Map();
 const server=http.createServer((req,res)=>{
   res.setHeader('Cache-Control','no-store');
-  if (/^\/proof\/[01]\/SecurityError$/.test(req.url)) {
+  if (/^\/proof\/[01]\/(SecurityError|native)\/(denied|prompt|granted)\/(unavailable|available)$/.test(req.url)) {
     visits.set(req.url,(visits.get(req.url)??0)+1);
   }
   res.setHeader('Content-Type','text/html');
-  res.end('<script>let result="native";try{document.createElement("canvas").getContext("2d").getImageData(0,0,1,1)}catch(e){result=e.name}fetch("/proof"+location.pathname+"/"+result)</script>');
+  res.end('<script>(async()=>{let result="native";try{document.createElement("canvas").getContext("2d").getImageData(0,0,1,1)}catch(e){result=e.name}const geo=await navigator.permissions.query({name:"geolocation"});const gpu=await navigator.gpu?.requestAdapter();await fetch("/proof"+location.pathname+"/"+result+"/"+geo.state+"/"+(gpu?"available":"unavailable"))})()</script>');
 });
 async function until(fn,ms=30000){
   const end=Date.now()+ms;
   do{if(await fn())return;await wait(300);}while(Date.now()<end);
-  throw Error('Tempo esgotado em '+fn.name);
+  throw Error('Tempo esgotado em '+fn.name+'; medições locais: '+JSON.stringify([...visits]));
 }
 server.listen(0,'127.0.0.1');
 await once(server,'listening');
 try{
  await isolatedStudio(process.argv[2],async({open,close})=>{
-  let {page}=await open();
+  let {page,catalog}=await open();
   const adv=(name,...args)=>page.evaluate(([n,a])=>window.desktop.advanced.call(n,a),[name,args]);
   const button=name=>page.getByRole('button',{name,exact:true});
   const url='http://127.0.0.1:'+server.address().port;
@@ -33,6 +37,8 @@ try{
   await page.getByPlaceholder('Ex.: Meu padrão de perfis').fill('QA Canvas');
   await button('Tudo Off').click();
   await page.getByLabel(/Canvas 2D/).selectOption('block');
+  await page.getByLabel(/Permissão de localização/).selectOption('block');
+  await page.getByLabel(/^WebGPU/).selectOption('block');
   await button('Salvar minha predefinição').click();
   const defaults=page.getByLabel('Predefinição padrão de privacidade');
   await defaults.selectOption({label:'QA Canvas (personalizada)'});
@@ -55,7 +61,7 @@ try{
   for(const [i,id] of ids.entries())await adv('definirSite',id,url+'/'+i);
   await adv('listarPerfis');
   await adv('abrirPerfis',ids);
-  const count=i=>visits.get('/proof/'+i+'/SecurityError')??0;
+  const count=i=>visits.get('/proof/'+i+'/SecurityError/denied/unavailable')??0;
   await until(function canvasBloqueado(){return count(0)>0&&count(1)>0;},60000);
   const before=ids.map((_,i)=>count(i));
   const slots=(await adv('estado')).navegadores;
@@ -64,6 +70,23 @@ try{
   const state=await adv('estado');
   assert.ok(state.navegadores.length===2 && state.navegadores.every(n=>n.status==='ok'&&n.quedas===0));
   await adv('encerrarTodos');
-  console.log('Windows: predefinição restaurada após reinício, botão Ao vivo abriu o painel e duas páginas com Canvas bloqueado recarregaram por F5 fixo e aleatório.');
+  await page.getByRole('group',{name:'Modo de trabalho'}).getByRole('button',{name:'Normal',exact:true}).click();
+  const profiles=(name,...args)=>page.evaluate(([n,a])=>window.desktop.profiles[n](...a),[name,args]);
+  const id=await profiles('create',{name:'QA permissões Normal',group:'QA',engine:'privacy160',home:''});
+  await profiles('setIdentity',id,{version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'disable_non_proxied_udp',
+    restrictions:['canvasReadback','webgpu'],geolocation:'block'});
+  await close();({page}=await open());
+  const requested=await profiles('getIdentity',id);
+  assert.equal(requested.geolocation,'block');
+  assert.equal(requested.webRTC,'disable_non_proxied_udp');
+  await profiles('openNormal',id);
+  const [engine]=JSON.parse(await readFile('resources/engine-packages/bundled.json','utf8'));
+  const previous=count(0);
+  await promisify(execFile)(join(catalog,'managed-engines',engine,'chrome.exe'),
+    ['--user-data-dir='+join(catalog,'chromium160-profiles',id),url+'/0'],{windowsHide:true,timeout:15000});
+  await until(function permissaoNormal(){return count(0)>previous;});
+  await profiles('close',id);
+  console.log('Normal: preferências restauradas após reiniciar; a página confirmou localização negada, Canvas bloqueado e ausência de adaptador WebGPU.');
+  console.log('Windows: predefinição restaurada após reinício, botão Ao vivo abriu o painel e duas páginas com Canvas e localização bloqueados, sem adaptador WebGPU, recarregaram por F5 fixo e aleatório.');
  });
 }finally{server.closeAllConnections();await new Promise(done=>server.close(done));}

@@ -90,7 +90,10 @@ async function overrideGroup(path:string,marker:string,section:string[],keys:str
   let group=prefs;
   for(const key of section)group=dictionary(group[key]??={});
   const previous=earlier===null?Object.fromEntries(keys.filter(k=>Object.hasOwn(group,k)).map(k=>[k,group[k]])):dictionary(JSON.parse(earlier));
-  if(earlier===null)await replace(marker,JSON.stringify(previous));
+  if(earlier===null){
+    await mkdir(dirname(marker),{recursive:true});
+    await replace(marker,JSON.stringify(previous));
+  }
   const next=values??previous;
   for(const key of keys){
     if(Object.hasOwn(next,key))group[key]=next[key];
@@ -115,6 +118,21 @@ async function adoptBaseline(folder:string,legacy:string,journal:string,convert:
   const marker=join(folder,journal);
   if(await read(marker)===null)await replace(marker,JSON.stringify(convert(JSON.parse(raw))));
   await unlink(source);
+}
+
+// Chromium's Local Network Access permissions cover requests from websites to
+// more-private address spaces. They do not change OS ports or proxy transport.
+export async function localNetworkPermissions(folder:string,blocked:boolean){
+  const keys=['local_network_access','local_network','loopback_network'];
+  if(blocked)await mkdir(folder,{recursive:true});
+  await overrideGroup(join(folder,'Default','Preferences'),join(folder,'studio-local-network.json'),
+    ['profile','default_content_setting_values'],keys,blocked?Object.fromEntries(keys.map(k=>[k,2])):undefined,prefs=>{
+      if(!blocked)return;
+      const exceptions=dictionary(dictionary(dictionary(prefs.profile??{}).content_settings??{}).exceptions??{});
+      for(const key of keys)
+        if(Object.values(dictionary(exceptions[key]??{})).some(rule=>dictionary(rule).setting!==2))
+          throw Error('Revise as permissões por site para rede local antes de ativar o bloqueio.');
+    });
 }
 
 export async function normalNetworkPreferences(folder:string,dns?:string,geo?:'ask'|'allow'|'block',encoding?:'UTF-8'|'windows-1252',origins?:string[]){

@@ -93,10 +93,7 @@ Gate de entrega (obrigatório):
 Nesta máquina: E2E PASS (aliveMs=${alive}).
 
 O que mudou nesta versão:
-- Launch estável de novo: launchPersistentContext (spawn+CDP da 0.4.7
-  fechava o browser ao abrir — revertido).
-- Mantém catálogo CPU/RAM distintos, WebGL do fingerprint, webdriver
-  oculto e limpeza de ruído (0.4.4–0.4.6).
+- A abertura mantém o contexto persistente. O diagnóstico registra o valor nativo de webdriver.
 - Script npm run deliver:fonte = build + E2E + zip (sem PASS, sem zip).
 
 PowerShell (use npm.cmd):

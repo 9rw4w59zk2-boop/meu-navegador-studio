@@ -1,15 +1,17 @@
 /**
  * After Chromium has already launched, identity checks (Tela:/Fontes:/WebRTC:…) must not
  * kill the window. Closing on those failures is what the user sees as "abre e fecha".
- * Only tear down when the process is already gone or the user cancelled.
+ * An unapplied mandatory permission is also a reason to stop before navigation.
  */
 export function keepChromiumAfterLaunchFailure(
   cause: unknown,
   opts: { launched: boolean; closing?: boolean; browserUnavailable?: boolean }
 ): boolean {
   if (!opts.launched || opts.closing || opts.browserUnavailable) return false;
-  if (cause && typeof cause === 'object' && (cause as { code?: string }).code === 'STUDIO_BROWSER_UNAVAILABLE')
-    return false;
+  if (cause && typeof cause === 'object') {
+    const code=(cause as {code?:string}).code;
+    if(code==='STUDIO_BROWSER_UNAVAILABLE' || code==='STUDIO_PERMISSION_REQUIRED')return false;
+  }
   return true;
 }
 
