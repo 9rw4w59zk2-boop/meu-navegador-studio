@@ -29,7 +29,15 @@ async function measure() {
     glExport=await limit(new Promise(done=>g.toBlob(blob=>done(blob?.size??null))),'WebGL export');
     metadata=!!gl.getExtension('WEBGL_debug_renderer_info');
   }
-  let audio='unavailable';
+  const graphicsInfo=['webgl','webgl2'].map(api=>{
+    const context=document.createElement('canvas').getContext(api);
+    if (!context) return null;
+    const info=context.getExtension('WEBGL_debug_renderer_info');
+    return {api, publicLabels:[context.getParameter(context.VENDOR),context.getParameter(context.RENDERER)],
+      vendorAvailable:!!info && !!context.getParameter(info.UNMASKED_VENDOR_WEBGL),
+      rendererAvailable:!!info && !!context.getParameter(info.UNMASKED_RENDERER_WEBGL)};
+  });
+  let audio='unavailable', audioRamp=null;
   try{
     const offline=new OfflineAudioContext(1,2048,44100);
     const buffer=offline.createBuffer(1,2048,44100);
@@ -38,12 +46,22 @@ async function measure() {
     const source=offline.createBufferSource();source.buffer=buffer;source.connect(offline.destination);source.start();
     const result=(await limit(offline.startRendering(),'offline audio')).getChannelData(0);
     audio=result.reduce((n,sample)=>n+Number(sample!==original),0);
+    const ramp=new OfflineAudioContext(1,2048,44100);
+    const values=Float32Array.from({length:2048},(_,i)=>((i%511)-255)/517);
+    const input=ramp.createBuffer(1,values.length,44100);
+    input.copyToChannel(values,0);
+    const node=ramp.createBufferSource();node.buffer=input;node.connect(ramp.destination);node.start();
+    const rendered=await limit(ramp.startRendering(),'rampa');
+    const copied=new Float32Array(values.length);rendered.copyFromChannel(copied,0);
+    const samples=rendered.getChannelData(0);
+    audioRamp={channel:samples.reduce((n,v,i)=>n+Number(v!==values[i]),0),
+      copy:copied.reduce((n,v,i)=>n+Number(v!==values[i]),0)};
   }catch(error){audio=error.name;}
   let localFont;
   try{await limit(new FontFace('QA','local("Georgia")').load(),'local font');localFont=true;}catch{localFont=false;}
   const devices=await limit(navigator.mediaDevices.enumerateDevices(),'media devices');
   const gpu=await limit(navigator.gpu?.requestAdapter(),'WebGPU');
-  return {canvasChanged:changed,glRead,glExport,metadata,audio,localFont,adapter:!!gpu,
+  return {canvasChanged:changed,glRead,glExport,metadata,graphicsInfo,audio,audioRamp,localFont,adapter:!!gpu,
     gpuInfo:gpu?Object.fromEntries(['vendor','architecture','device','description'].map(k=>[k,!!gpu.info?.[k]])):null,
     devices:devices.map(d=>d.kind)};
 }
@@ -101,8 +119,17 @@ try {
           console.log(path,JSON.stringify(result));
           assert.equal(result.error,undefined,path);
           if(variant==='blockAudio')assert.equal(result.audio,'NotAllowedError');
-          if(variant==='native'){assert.equal(result.canvasChanged,0);assert.equal(result.glRead,0);}
+          if(variant==='native'){
+            assert.equal(result.canvasChanged,0);assert.equal(result.glRead,0);
+            assert.deepEqual(result.audioRamp,{channel:0,copy:0});
+          }
           if(variant==='protected'){
+            assert.ok(result.audioRamp.channel>0 && result.audioRamp.copy>0,'Nenhuma diferença na rampa de áudio');
+            assert.deepEqual(result.graphicsInfo.map(info=>info.api),['webgl','webgl2']);
+            for(const info of result.graphicsInfo){
+              assert.equal(info.vendorAvailable,false);
+              assert.equal(info.rendererAvailable,false);
+            }
             assert.ok(result.canvasChanged>0 && result.glRead>0);
             assert.ok(result.glExport>0);
             assert.equal(result.adapter,true);

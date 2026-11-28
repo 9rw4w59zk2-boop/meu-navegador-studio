@@ -24,6 +24,14 @@ async function medirPagina() {
   document.body.append(hidden);
   const hiddenRange=document.createRange();
   hiddenRange.selectNodeContents(hidden);
+  const box=document.createElement('div');
+  box.style.width='170.046875px';
+  document.body.append(box);
+  const flat=box.getBoundingClientRect();
+  box.style.height='12px';
+  const boxWidth=box.getBoundingClientRect().width;
+  const layoutWidth=getComputedStyle(box).width;
+  box.remove();
   const emptyGeometry=[hidden,hiddenRange].map(item=>{
     const {x,y,width,height}=item.getBoundingClientRect();
     return [x,y,width,height,item.getClientRects().length];
@@ -41,7 +49,7 @@ async function medirPagina() {
   const devices=await navigator.mediaDevices.enumerateDevices();
   return {cpu:navigator.hardwareConcurrency,ram:navigator.deviceMemory,lang:navigator.language,
     zone:Intl.DateTimeFormat().resolvedOptions().timeZone,window:[outerWidth,outerHeight],screen:[screen.width,screen.height],
-    webgl,audio,geometry,emptyGeometry,selection:selection.toString()===text.textContent,
+    webgl,audio,geometry,emptyGeometry,boxWidth,layoutWidth,flat:[flat.width,flat.height],selection:selection.toString()===text.textContent,
     camera:(await navigator.permissions.query({name:'camera'})).state,
     microphone:(await navigator.permissions.query({name:'microphone'})).state,
     devices:devices.map(d=>d.kind),font:document.fonts.check('16px "Segoe UI"')};
@@ -88,6 +96,9 @@ async function confirm(mode){
   assert.deepEqual(m.window,[1024,680]);
   assert.ok(m.selection && m.geometry>0);
   assert.deepEqual(m.emptyGeometry,[[0,0,0,0,0],[0,0,0,0,0]]);
+  assert.deepEqual(m.flat,[170.046875,0]);
+  assert.equal(m.boxWidth,170);
+  assert.ok(parseFloat(m.layoutWidth)>170);
   assert.equal(m.audio,256);
   if(mode==='advanced'){assert.equal(m.camera,'denied');assert.equal(m.microphone,'denied');}
   for (const gl of m.webgl){assert.ok(gl);assert.deepEqual(gl.pixel,[255,0,0,255]);}
@@ -116,6 +127,9 @@ try{
     await page.getByLabel(/^Fuso IANA/).fill('Europe/Paris');
     await page.getByLabel(/^Família sans-serif/).selectOption('Segoe UI');
     await page.getByLabel(/^Tamanho inicial da janela/).fill('1024x680');
+    await page.getByLabel(/^MAC de referência/).fill('02:00:00:00:00:ab');
+    await page.getByLabel(/^Nome de referência/).fill('studio-qa');
+    await page.getByLabel(/^Client Rects/).selectOption('noise');
     await page.getByLabel(/^WebRTC/).selectOption('blocked');
     await page.getByLabel(/^Acesso de sites à rede local/).selectOption('block');
     await page.getByRole('button',{name:'Salvar minha predefinição'}).click();
@@ -125,6 +139,10 @@ try{
     const [profile]=await profiles('list');
     await close();({page}=await open());
     assert.equal((await profiles('getIdentity',profile.id)).blockLocalNetwork,true);
+    const restored=await profiles('getIdentity',profile.id);
+    assert.equal(restored.clientRectsNoise,true);
+    assert.equal(restored.macAddress,'02:00:00:00:00:AB');
+    assert.equal(restored.deviceName,'STUDIO-QA');
     await profiles('openNormal',profile.id);
     const [engine]=JSON.parse(await readFile('resources/engine-packages/bundled.json','utf8'));
     await promisify(execFile)(join(catalog,'managed-engines',engine,'chrome.exe'),['--user-data-dir='+join(catalog,'chromium160-profiles',profile.id),url+'/normal'],{windowsHide:true,timeout:15000});

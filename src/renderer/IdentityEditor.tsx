@@ -55,6 +55,9 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   const [extraFonts,setExtraFonts]=useState<OptionalFontFamily[]>([]);
   const [reduceFonts,setReduceFonts] = useState(false);
   const [restrictRects,setRestrictRects]=useState(false);
+  const [clientRectsNoise,setClientRectsNoise] = useState(false);
+  const [macAddress,setMacAddress] = useState('');
+  const [deviceName,setDeviceName] = useState('');
   const [encoding,setEncoding]=useState<''|'UTF-8'|'windows-1252'>('');
   const [pinnedVersion,setPinnedVersion]=useState<string>();
   const [requireNative,setRequireNative]=useState(false);
@@ -111,6 +114,9 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
       }
       const policy=requested.mode==='manual'?requested:undefined;
       setMode('manual');
+      setClientRectsNoise(!!policy?.clientRectsNoise);
+      setMacAddress(policy?.macAddress??'');
+      setDeviceName(policy?.deviceName??'');
       setNoise(policy?.noise??[]);setSavedNoise(policy??{});
       setRestrictions(current=>[...current.filter(key=>key==='webgl2'),...(policy?.restrictions??[])]);
       setDnt(policy?.dnt===true?'true':'');setBlockThirdParty(!!policy?.blockThirdPartyCookies);
@@ -165,6 +171,8 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     setStartupPages(settings.startupPages?.join('\n')??'');
     setRequireNative(!!settings.requireNativeIdentity);setScriptFonts(!!settings.scriptFonts);
     setRestrictRects(!!settings.restrictRangeRects);
+    setClientRectsNoise(!!settings.clientRectsNoise);
+    setMacAddress(settings.macAddress??'');setDeviceName(settings.deviceName??'');
     setEncoding(settings.fallbackEncoding??'');
     setFullUserAgent(!!settings.fullUserAgent);setPinnedVersion(settings.pinnedVersion);
     setNoise(settings.noise ?? []);
@@ -201,7 +209,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   }, [profile.id]);
 
   function onlyDisclosurePreferences(current = restrictions) {
-    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
+    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !clientRectsNoise && !macAddress.trim() && !deviceName.trim() && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
       !display.size && !display.scale && display.screen === 'monitor';
   }
   function drawFontList() {
@@ -240,7 +248,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     const launchFlags=mode==='manual' && args.length ? launchArguments(args) : undefined;
     const settings: IdentitySettings = mode === 'automatic' ? { version: 1, mode } : {
       version: 1, mode, languages: languages.trim() ? languages.split(',').map(tag => tag.trim()) : [],
-      ...(portsText.trim()?{protectedPorts:parseProtectedPorts(portsText)}:{}), ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
+      ...(portsText.trim()?{protectedPorts:parseProtectedPorts(portsText)}:{}), ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(clientRectsNoise?{clientRectsNoise:true}:{}), ...(macAddress.trim()?{macAddress:macAddress.trim()}:{}), ...(deviceName.trim()?{deviceName:deviceName.trim()}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
       ...(nativeWebglInfo?{nativeWebglInfo:true}:{}),
       ...(maskWebgl?{maskWebgl:true,...(labels?{webglLabels:labels}:{})}:{}),
       ...resolveNoise(noise,savedNoise),
@@ -429,9 +437,10 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
             </More>
           </Card>
           {hardwareControls}
-          <More label="MAC, nome do dispositivo e geometria do texto">
-            <small>O Studio não altera o endereço MAC nem o nome do computador. Uma página comum não recebe esses identificadores diretamente. Permissões de mídia podem liberar rótulos de dispositivos.</small>
-            <small>A seleção e a edição usam a geometria nativa do texto. Este motor não oferece um modo Noise geral para Client Rects.</small>
+          <More label="MAC e nome do dispositivo (metadados do perfil)">
+            <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
+            <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
+            <small>Esses valores ficam salvos no perfil e podem ser copiados para o Avançado. Não alteram a placa de rede, o nome do Windows nem aparecem para sites comuns.</small>
           </More>
         </>}
         {tab==='Privacidade e Rede' && <>
@@ -531,6 +540,8 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
                 <Choices label="Fontes locais" value={reduceFonts?'reduced':'automatic'} options={[{value:'automatic',label:'Automático'},{value:'reduced',label:'Protegido'}]} onChange={v=>setReduceFonts(v==='reduced')}/>
               </Card>
               <Card title="Privacidade de texto">
+                <Choices label="Client Rects" value={clientRectsNoise?'noise':'native'} options={[{value:'native',label:'Real / nativo'},{value:'noise',label:'Precisão reduzida (⅛ px)'}]} onChange={value=>setClientRectsNoise(value==='noise')}/>
+                <small>Arredonda leituras de caixas visíveis em páginas HTTP e HTTPS. O layout e as caixas vazias permanecem nativos.</small>
                 <label><input type="checkbox" checked={scriptFonts} onChange={e=>setScriptFonts(e.target.checked)}/>Usar fontes locais de referência para chinês simplificado, japonês, coreano e devanágari</label>
                 <small>A escolha se aplica à família genérica sans-serif. Seleção e edição usam a geometria nativa. A política de fontes continua independente.</small>
                 {restrictRects && <button type="button" onClick={()=>setRestrictRects(false)}>Remover preferência antiga de restrição de Range</button>}
@@ -567,9 +578,10 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           {tab==='Outros' && external && <>
             <Card title="Sistema e idioma"><div className="setting-value"><strong>Sistema operacional</strong><span>Windows · nativo</span></div>{interfaceLanguage}</Card>
             {hardwareControls}
-          <More label="MAC, nome do dispositivo e geometria do texto">
-            <small>O Studio não altera o endereço MAC nem o nome do computador. Uma página comum não recebe esses identificadores diretamente. Permissões de mídia podem liberar rótulos de dispositivos.</small>
-            <small>A seleção e a edição usam a geometria nativa do texto. Este motor não oferece um modo Noise geral para Client Rects.</small>
+          <More label="MAC e nome do dispositivo (metadados do perfil)">
+            <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
+            <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
+            <small>Esses valores ficam salvos no perfil e podem ser copiados para o Avançado. Não alteram a placa de rede, o nome do Windows nem aparecem para sites comuns.</small>
           </More>
             <Card title="Inicialização">
               <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Nome do perfil na janela</label>

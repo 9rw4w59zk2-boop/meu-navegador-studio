@@ -8,6 +8,8 @@ import {validateProtectedPorts} from '../port-protection'
 
 interface ControlesAdicionais {
   portasProtegidas?:number[]
+  enderecoMac?:string
+  nomeDispositivo?:string
   cpu?: number
   memoria?: number
   janela?: string
@@ -22,6 +24,7 @@ interface ControlesAdicionais {
 export interface AjustesPrivacidade extends ControlesAdicionais {
   identidadeNormal?: IdentitySettings
   midiaNormal?: MediaPolicy
+  clientRects: 'noise' | 'off'
   canvas: 'noise' | 'off' | 'block'
   audio: 'noise' | 'off' | 'block'
   webglImage: 'noise' | 'off'
@@ -43,15 +46,16 @@ export interface PredefinicaoPrivacidade {
 }
 
 export const AJUSTES_REFORCADOS: Readonly<AjustesPrivacidade> = Object.freeze({
-  canvas: 'noise', audio: 'noise', webglImage: 'noise', webglMetadata: 'off',
+  clientRects:'off', canvas: 'noise', audio: 'noise', webglImage: 'noise', webglMetadata: 'off',
   fontes: 'on', graficos: 'on', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 export const AJUSTES_DESLIGADOS: Readonly<AjustesPrivacidade> = Object.freeze({
-  canvas: 'off', audio: 'off', webglImage: 'off', webglMetadata: 'off',
+  clientRects:'off', canvas: 'off', audio: 'off', webglImage: 'off', webglMetadata: 'off',
   fontes: 'off', graficos: 'off', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
 
 const OPÇÕES: { [K in Exclude<keyof AjustesPrivacidade, 'identidadeNormal' | 'midiaNormal' | keyof ControlesAdicionais>]: readonly AjustesPrivacidade[K][] } = {
+  clientRects: ['noise', 'off'],
   canvas: ['noise', 'off', 'block'],
   audio: ['noise', 'off', 'block'],
   webglImage: ['noise', 'off'],
@@ -68,8 +72,8 @@ const OPÇÕES: { [K in Exclude<keyof AjustesPrivacidade, 'identidadeNormal' | '
 export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade {
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
-  const { identidadeNormal, midiaNormal, ...dados }: Record<string, unknown> = { dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
-  const adicionais = ['portasProtegidas','cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
+  const { identidadeNormal, midiaNormal, ...dados }: Record<string, unknown> = { clientRects:'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
+  const adicionais = ['portasProtegidas','enderecoMac','nomeDispositivo','cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
   if (Object.keys(dados).some(key => !Object.hasOwn(OPÇÕES,key) && !adicionais.includes(key)) ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
@@ -148,6 +152,9 @@ function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): Ident
     ...(ajustes.cameras !== undefined ? {virtualCameras:ajustes.cameras,virtualAudio:{inputs:ajustes.audioEntradas??3,outputs:ajustes.audioSaidas??3}} : {}),
 
     ...(ajustes.portasProtegidas ? {protectedPorts:ajustes.portasProtegidas} : {}),
+    ...(ajustes.clientRects==='noise' ? {clientRectsNoise:true} : {}),
+    ...(ajustes.enderecoMac ? {macAddress:ajustes.enderecoMac} : {}),
+    ...(ajustes.nomeDispositivo ? {deviceName:ajustes.nomeDispositivo} : {}),
     webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,
     ...(ajustes.dnt==='send'?{dnt:true}:{}),
     ...(ajustes.cookiesTerceiros==='block'?{blockThirdPartyCookies:true}:{}),

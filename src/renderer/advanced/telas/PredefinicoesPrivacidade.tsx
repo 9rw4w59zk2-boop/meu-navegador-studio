@@ -9,8 +9,9 @@ import { confirmar } from '../confirmar'
 
 import { cpuLimits, memoryLimits, optionalFontFamilies, fallbackFamilies, validateIdentity } from '../../../shared/identity'
 
-type Campo = 'canvas'|'audio'|'webglImage'|'webglMetadata'|'fontes'|'graficos'|'dnt'|'cookiesTerceiros'|'redeLocal'|'rtc'|'localizacao'|'hardware'
+type Campo = 'clientRects'|'canvas'|'audio'|'webglImage'|'webglMetadata'|'fontes'|'graficos'|'dnt'|'cookiesTerceiros'|'redeLocal'|'rtc'|'localizacao'|'hardware'
 const CAMPOS: { [K in Campo]: { titulo: string, dica: string, opcoes: { value: AjustesPrivacidade[K], label: string }[] } } = {
+  clientRects: { titulo: 'Client Rects', dica: 'Redução de precisão via extensão local de início de documento; conserva elementos ocultos/vazios. Suporte depende do Chromium.', opcoes: [{value:'off',label:'Real / nativo'}, {value:'noise',label:'Precisão reduzida (⅛ px)'}] },
   canvas: { titulo: 'Canvas 2D', dica: 'Noise altera leituras/exportações; Block impede algumas leituras.', opcoes: [
     {value:'noise',label:'Noise'}, {value:'off',label:'Off (nativo)'}, {value:'block',label:'Block'}] },
   audio: { titulo: 'AudioContext', dica: 'Noise atua em áudio offline e leituras; Block restringe áudio offline.', opcoes: [
@@ -39,7 +40,7 @@ const CAMPOS: { [K in Campo]: { titulo: string, dica: string, opcoes: { value: A
 }
 
 export const RESUMO_PRIVACIDADE = (ajustes: AjustesPrivacidade) =>
-  ajustes.identidadeNormal ? 'Identidade copiada do Normal · '+ajustes.identidadeNormal.mode : `Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware} · Rede local: ${ajustes.redeLocal==='block'?'Bloquear':'Padrão'} · WebRTC: ${CAMPOS.rtc.opcoes.find(o=>o.value===(ajustes.rtc??'route'))?.label} · Localização: ${CAMPOS.localizacao.opcoes.find(o=>o.value===(ajustes.localizacao??'native'))?.label}`
+  ajustes.identidadeNormal ? 'Identidade copiada do Normal · '+ajustes.identidadeNormal.mode : `Client Rects: ${ajustes.clientRects} · Canvas: ${ajustes.canvas} · Áudio: ${ajustes.audio} · WebGL imagem: ${ajustes.webglImage} · Metadados: ${ajustes.webglMetadata} · Fontes: ${ajustes.fontes} · Gráficos: ${ajustes.graficos} · Hardware: ${ajustes.hardware} · Rede local: ${ajustes.redeLocal==='block'?'Bloquear':'Padrão'} · WebRTC: ${CAMPOS.rtc.opcoes.find(o=>o.value===(ajustes.rtc??'route'))?.label} · Localização: ${CAMPOS.localizacao.opcoes.find(o=>o.value===(ajustes.localizacao??'native'))?.label}`
 
 export function PredefinicoesPrivacidade({ cfg, salvar }: {
   cfg: Pick<Configuracoes,'predefinicoesPrivacidade'|'predefinicaoPrivacidadePadrao'>
@@ -175,6 +176,9 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
           <span className="dica">{CAMPOS[chave].dica}</span>
         </label>)}
       </div>
+        <label className="campo">MAC de referência (metadado local)<input value={ajustes.enderecoMac??''} placeholder="02:00:00:00:00:01" onChange={e=>setAjustes(a=>({...a,enderecoMac:e.target.value||undefined}))}/></label>
+        <label className="campo">Nome de referência (metadado local)<input value={ajustes.nomeDispositivo??''} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setAjustes(a=>({...a,nomeDispositivo:e.target.value||undefined}))}/></label>
+        <small className="dica">MAC e nome são registros da identidade salva; não mudam os identificadores físicos do Windows nem são transmitidos automaticamente aos sites.</small>
         <label className="campo">Portas TCP bloqueadas<input value={portas} placeholder="Ex.: 3389, 5900" onChange={e=>setPortas(e.target.value)}/></label>
         <h3>Hardware e janela</h3>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
@@ -195,7 +199,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
           </label>
         </div>
         <h3>Idioma, fuso e fontes</h3>
-        <p className="dica">Client Rects usa a geometria nativa para seleção e edição de texto no Windows.</p>
+        <p className="dica">Client Rects Noise altera somente as leituras JS suportadas, mantendo a geometria de layout e a seleção nativa.</p>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
           <label className="campo">Idiomas de conteúdo
             <input placeholder="Automático · ex.: pt-BR, en-US" value={(ajustes.idiomas??[]).join(', ')}

@@ -23,8 +23,11 @@ test('configuração WebRTC de proxy exige rota correspondente',()=>{
   assert.throws(()=>privacy.identidadeDaPredefinicao(ajustado,false),/proxy/i)
   assert.equal(privacy.identidadeDaPredefinicao(ajustado,true).webRTC,'proxyOnly')
 })
-test('recusa políticas de geometria sem implementação',()=>{
-  assert.throws(()=>privacy.validarAjustesPrivacidade({...desligado,clientRects:'noise'}))
+test('preserva Client Rects Noise nos dois modos',()=>{
+  const direct=privacy.identidadeDaPredefinicao({...desligado,clientRects:'noise'},false)
+  assert.equal(direct.clientRectsNoise,true)
+  const copied=privacy.validarAjustesPrivacidade({...desligado,identidadeNormal:{...normal,clientRectsNoise:true}})
+  assert.equal(privacy.identidadeDaPredefinicao(copied,false).clientRectsNoise,true)
 })
 
 test('controles adicionais usam as mesmas regras de identidade e mídia do Normal',()=>{

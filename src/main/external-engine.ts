@@ -1,3 +1,4 @@
+import {prepareClientRectsExtension} from './client-rects-extension';
 import { readEndpointRecord, waitForProfileEndpoint } from './profile-endpoint';
 import {localNetworkPermissions,trackingPreferences} from './normal-preferences';
 import {useEngine} from './engine-usage';
@@ -199,7 +200,7 @@ export class ExternalEngine {
     return ['--proxy-server=' + scheme + '://' + host + ':' + port,
       '--proxy-bypass-list=<-loopback>' + (bypass ? ';' + bypass : ''), ...(!saved?[this.localPortFilter]:[])];
   }
-  private launchOptions(folder: string, route: string[], identity: IdentitySettings, purpose: 'navigation'|'utility' = 'navigation') {
+  private launchOptions(folder: string, route: string[], identity: IdentitySettings, purpose: 'navigation'|'utility' = 'navigation', rectsExtension?:string) {
     const profileSettings = identity.mode === 'manual' ? identity : undefined;
     // Utility processes keep Chromium's native language defaults when initializing Preferences.
     const manual = purpose === 'navigation' ? profileSettings : undefined;
@@ -282,11 +283,13 @@ export class ExternalEngine {
     const binary=manual?.nativeWebglInfo && existsSync(sibling)?sibling:this.executable;
     const args=['--user-data-dir=' + folder, '--no-first-run',
         '--no-default-browser-check', '--disable-sync', '--disable-background-networking', '--disable-component-update',
-        ...route.filter(arg=>arg!==this.localPortFilter), ...(manual?.launchFlags?.filter(arg=>arg!=='--restore-last-session') ?? []), ...rtcArgs, ...nativeList, ...hardwareArgs, ...windowArgs, ...apiArgs, ...featureArgs];
+        ...route.filter(arg=>arg!==this.localPortFilter), ...(rectsExtension?['--load-extension='+rectsExtension]:[]), ...(manual?.launchFlags?.filter(arg=>arg!=='--restore-last-session') ?? []), ...rtcArgs, ...nativeList, ...hardwareArgs, ...windowArgs, ...apiArgs, ...featureArgs];
     return {args,binary,env,manual,display,langs};
   }
   private async launch(folder:string,route:string[],identity:IdentitySettings,purpose:'navigation'|'utility'='navigation',backgroundArgs:string[]=[]){
-    const {args,binary,env,manual,display,langs}=this.launchOptions(folder,route,identity,purpose);
+    const rectsExtension=purpose==='navigation'
+      ? await prepareClientRectsExtension(folder, identity.mode==='manual' && !!identity.clientRectsNoise) : undefined;
+    const {args,binary,env,manual,display,langs}=this.launchOptions(folder,route,identity,purpose,rectsExtension);
     const useCorrected=purpose==='navigation' && binary===this.executable && existsSync(join(dirname(binary),'../Privacy160-normal/normal-layout-region.json'));
     const realReadback=purpose==='navigation' && manual?.nativeWebglInfo && manual.noise?.includes('webglExport');
     const inPlace=binary!==legacyExecutable && binary===this.executable;
@@ -503,7 +506,8 @@ export class ExternalEngine {
           referenceTimeZone:requested.referenceTimeZone??geo.zone??null};
       }
       validateRegionalLocale(effective);
-      const {args,binary:standard,env,manual}=this.launchOptions(folder,route,effective);
+      const rectsExtension=await prepareClientRectsExtension(folder, effective.mode==='manual' && !!effective.clientRectsNoise);
+      const {args,binary:standard,env,manual}=this.launchOptions(folder,route,effective,'navigation',rectsExtension);
       const layout=manual?.display?.layout,lang=manual?.languages[0],zone=manual?.referenceTimeZone;
       const useLabRuntime=standard===this.executable && existsSync(join(dirname(standard),'../Privacy160-normal/normal-layout-region.json'));
       const inPlace=standard!==legacyExecutable && standard===this.executable;
