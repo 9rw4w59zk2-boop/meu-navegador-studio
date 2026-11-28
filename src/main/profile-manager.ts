@@ -170,7 +170,10 @@ export class ProfileManager {
         // explicit presentation or launch preference already set by the user.
         if(receipt.hardware && identity.mode==='manual' && !identity.display && !identity.launchFlags?.length)
           identity=applyCatalogWindow(identity,receipt.windowSize);
-        if(receipt.trial){
+        // Apply catalog WebGL labels whenever the receipt carries graphics metadata.
+        // Trial (expanded) and measured Advanced receipts both may include labels;
+        // applyNormalCatalogGraphics pairs them with WebGPU reduced (not invented adapters).
+        if(receipt.graphics){
           identity=applyNormalCatalogGraphics(identity,receipt.graphics);
         }
       }

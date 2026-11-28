@@ -1,0 +1,65 @@
+{
+  "mission": "consistencia-grafica-webgl-webgpu",
+  "baseBranch": "fix/avancado-portas-cdp-individuais-160",
+  "baseCommit": "ed610bb46488ce58ee8e92d82995ae2229c63445",
+  "fixBranch": "cursor/grafico-webgl-webgpu-0e73",
+  "packageVersion": "0.4.10-rc.1",
+  "requested": {
+    "profiles": [
+      {"name": "Teste 1", "fingerprint": "dolphin-5665", "cpu": 8, "ramGb": 8, "webgl": "AMD Radeon RX 550", "webgpuObserved": "NVIDIA Ampere", "webdriver": true},
+      {"name": "Teste 2", "fingerprint": "dolphin-5663", "cpu": 16, "ramGb": 8, "webgl": "Intel Graphics", "webgpuObserved": "NVIDIA Ampere", "webdriver": true}
+    ]
+  },
+  "sentToChromiumAfterFix": {
+    "webgl": "Privacy160DeclaredWebGL + maskWebgl labels from catalog",
+    "webgpu": "Privacy160ReduceGraphicsInfo when catalog labels applied (or WebGPUService if blocked)",
+    "notSent": "No invented GPUAdapter.info vendor/device strings"
+  },
+  "inconsistenciesFound": [
+    {
+      "id": "catalog-cleared-graphics-reduced",
+      "proven": true,
+      "detail": "applyNormalCatalogGraphics set graphics:undefined, undoing Advanced WebGPU reduced and leaving host adapter.info visible beside declared WebGL labels"
+    },
+    {
+      "id": "multi-gpu-adapter-selection",
+      "proven": "legitimate-possible",
+      "detail": "WebGL vs WebGPU may bind different adapters; not treated as fraud"
+    },
+    {
+      "id": "webdriver-true-under-cdp",
+      "proven": true,
+      "detail": "Advanced Playwright/CDP control; documented, not hidden"
+    }
+  ],
+  "corrections": [
+    "src/shared/normal-catalog-graphics.ts",
+    "src/main/profile-manager.ts",
+    "src/main/advanced-webgpu-policy.ts",
+    "src/main/identity-policy-audit.ts",
+    "tests/studio-advanced-webgl-verification.test.mjs",
+    "tests/studio-catalog-webgl-native.test.mjs",
+    "tests/studio-catalog-graphics-consistency.test.mjs",
+    "docs/auditoria-politicas-avancado.md",
+    "VALIDAR-GRAFICO-WINDOWS.md",
+    "relatorios/correcao-grafico-webgl-webgpu-0e73.md"
+  ],
+  "tests": {
+    "linux": {
+      "npmCi": "pass",
+      "typecheck": "pass",
+      "build": "pass",
+      "testModules": {"pass": 153, "fail": 0, "skipped": 5}
+    },
+    "windowsChromium160": {
+      "status": "not_run",
+      "reason": "Cloud agent is Linux; no Privacy160 Windows VM in this session"
+    }
+  },
+  "limitations": [
+    "WebGPU reduced hides identity fields; does not spoof AMD/Intel adapter.info",
+    "10-profile / Ao vivo / F5 / orphan process validation requires Windows",
+    "Studio window left open on Windows not possible from this Linux environment"
+  ],
+  "successClaim": false
+}

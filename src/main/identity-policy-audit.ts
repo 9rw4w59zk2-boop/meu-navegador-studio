@@ -1,4 +1,5 @@
 import type {IdentitySettings} from '../shared/identity';
+import {diagnoseCatalogGraphicsConsistency} from '../shared/normal-catalog-graphics';
 
 export type IdentityPolicyAudit={
  mode:'automatic'|'manual';
@@ -13,6 +14,8 @@ export type IdentityPolicyAudit={
  timezone:string|null;
  hardware:'native'|{cpu:number|null;memory:number|null};
  declaredWebgl?:{vendor:string;renderer:string;unmaskedVendor:string;unmaskedRenderer:string};
+ /** Present when declared WebGL coexists with a WebGPU policy that needs QA attention. */
+ graphicsConsistency?:{contradictory:boolean;diagnosis:string;webgpuPolicy:'real'|'reduced'|'blocked'};
 };
 export function auditIdentityPolicy(identity:IdentitySettings):IdentityPolicyAudit{
  if(identity.mode!=='manual')return {mode:'automatic',webglMetadata:'native',webglImage:'off',canvas2d:'native',audioContext:'native',
@@ -21,6 +24,7 @@ export function auditIdentityPolicy(identity:IdentitySettings):IdentityPolicyAud
  const webglMetadata=identity.graphics==='compatible'?'compatible':
    identity.webglLabels?'declared':identity.nativeWebglInfo?'native-info':
    identity.maskWebgl?'mask':'native';
+ const consistency=diagnoseCatalogGraphicsConsistency(identity);
  return {
  mode:'manual',webglMetadata,
  webglImage:noise.includes('webglExport')?'noise':'off',
@@ -30,7 +34,8 @@ export function auditIdentityPolicy(identity:IdentitySettings):IdentityPolicyAud
  webgl2:restrictions.includes('webgl2')?'blocked':'enabled',
  webRTC:identity.webRTC,language:[...identity.languages],timezone:identity.referenceTimeZone,
  hardware:identity.hardware==='restricted'?{cpu:2,memory:2}:identity.hardware??'native',
- ...(identity.webglLabels?{declaredWebgl:{...identity.webglLabels}}:{})
+ ...(identity.webglLabels?{declaredWebgl:{...identity.webglLabels}}:{}),
+ ...(consistency?{graphicsConsistency:{contradictory:consistency.contradictory,diagnosis:consistency.diagnosis,webgpuPolicy:consistency.webgpuPolicy}}:{})
  };
 }
 export function compareIdentityPolicies(normal:IdentityPolicyAudit,advanced:IdentityPolicyAudit){

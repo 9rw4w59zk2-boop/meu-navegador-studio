@@ -16,4 +16,14 @@ Os switches passam por uma allowlist para não exportar caminhos internos, URLs 
 
 Se o Avançado não tiver perfis do catálogo, o relatório contém uma lista vazia. Crie os perfis de forma intencional, sem recriação automática pelo diagnóstico.
 
+## Consistência WebGL × WebGPU (catálogo)
+
+Fingerprints do catálogo aplicam **apenas** rótulos WebGL (`Privacy160DeclaredWebGL`). O Studio **não** inventa `GPUAdapter.info` WebGPU.
+
+Se WebGL declara AMD/Intel e WebGPU permanece **Real**, o `adapter.info` pode mostrar a GPU do motor/host (ex.: NVIDIA Ampere em PC multi-GPU). Isso é capacidade real do adaptador WebGPU, não falsificação WebGL.
+
+Correção de integração (`applyNormalCatalogGraphics`): ao aplicar rótulos do catálogo, a política WebGPU passa a **Reduzido** (`Privacy160ReduceGraphicsInfo`), limitando identificadores WebGPU sem inventar adaptadores. Bloquear WebGPU continua respeitado.
+
+O campo `savedPolicy.graphicsConsistency` no relatório marca políticas ainda contraditórias (legado).
+
 Esta branch não está homologada até passar em build/testes de CI e um ensaio real no Windows. A saída não explica por si só Jungle/Diver.

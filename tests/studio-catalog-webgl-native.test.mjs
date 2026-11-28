@@ -18,11 +18,22 @@ test('Native WebGL receives the selected Dolphin reference verbatim',()=>{
   assert.deepEqual(x.webglLabels,{vendor:'WebKit',renderer:'WebKit WebGL',
     unmaskedVendor:original.unmaskedVendor,unmaskedRenderer:original.unmaskedRenderer});
   assert.equal(x.maskWebgl,true);assert.equal(x.nativeWebglInfo,undefined);
-  assert.equal(x.graphics,undefined);assert.deepEqual(x.hardware,{cpu:8,memory:8});
+  // Declared WebGL must not leave WebGPU on Real (host adapter.info).
+  assert.equal(x.graphics,'reduced');assert.deepEqual(x.hardware,{cpu:8,memory:8});
   assert.deepEqual(x.noise,['audio']);assert.deepEqual(original,copy);
 });
 test('missing graphics and automatic mode fail closed',()=>{
  assert.throws(()=>applyNormalCatalogGraphics(base),/sem metadados/);
  assert.throws(()=>applyNormalCatalogGraphics({version:1,mode:'automatic'},
   {unmaskedVendor:'AMD',unmaskedRenderer:'ANGLE'}),/manual/);
+});
+test('WebGPU bloqueado permanece bloqueado sem forçar reduced',()=>{
+  const blocked={...base,graphics:undefined,restrictions:['webgpu'],nativeWebglInfo:undefined,maskWebgl:undefined};
+  const x=applyNormalCatalogGraphics(blocked,{
+    unmaskedVendor:'Google Inc. (Intel)',unmaskedRenderer:'ANGLE (Intel)',
+    vendor:'Google Inc. (Intel)',renderer:'ANGLE (Intel)',
+  });
+  assert.equal(x.graphics,undefined);
+  assert.deepEqual(x.restrictions,['webgpu']);
+  assert.equal(x.maskWebgl,true);
 });

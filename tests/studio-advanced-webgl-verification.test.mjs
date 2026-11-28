@@ -20,7 +20,7 @@ test('preset reforçada não substitui o WebGL escolhido; Canvas/Audio preservad
  const actual=applyNormalCatalogGraphics(identity,graphics);
  assert.deepEqual(actual.noise,['canvas','audio']);
  assert.deepEqual(actual.individualNoise,['canvas','audio']);
- assert.equal(actual.graphics,undefined);
+ assert.equal(actual.graphics,'reduced');
  assert.equal(actual.maskWebgl,true);
  assert.equal(actual.webglLabels.unmaskedVendor,graphics.unmaskedVendor);
  assert.equal(actual.webglLabels.unmaskedRenderer,graphics.unmaskedRenderer);
