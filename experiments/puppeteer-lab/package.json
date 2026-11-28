@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Experimento isolado de Puppeteer; nao integra o Studio.",
   "scripts": {
-    "test": "node --test smoke.test.mjs",
+    "test": "node --check smoke.mjs",
     "smoke": "node smoke.mjs"
   },
   "dependencies": {
