@@ -27,3 +27,14 @@ export async function waitForProfileEndpoint(file:string,previous:string|null,ch
     throw Error('Inicialização: o processo não publicou um novo endereço de controle no diretório deste perfil.');
   }finally{child.off('error',onError);}
 }
+
+// DevToolsActivePort can exist even if the sandboxed browser dies during the handshake.
+export async function whileBrowserIsAlive<T>(child:ChildProcess,connect:()=>Promise<T>):Promise<T>{
+  const stopped=()=>new Error('Inicialização: o Chromium encerrou durante a conexão com o perfil.');
+  if(child.exitCode!==null || child.signalCode!==null)throw stopped();
+  let onExit!:()=>void;
+  const exit=new Promise<never>((_,reject)=>{onExit=()=>reject(stopped());});
+  child.once('exit',onExit);
+  try{return await Promise.race([connect(),exit]);}
+  finally{child.off('exit',onExit);}
+}

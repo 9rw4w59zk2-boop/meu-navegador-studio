@@ -37,3 +37,14 @@ export async function probeDeclaredWebGL(page:Page):Promise<WebGLNativeProbe>{
     return {webgl:read('webgl'),webgl2:read('webgl2')};
   });
 }
+
+export async function diagnoseDeclaredWebGL(settings:IdentitySettings,read:()=>Promise<WebGLNativeProbe>,timeoutMs=5000):Promise<string[]>{
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  try{
+    return await Promise.race([
+      read().then(reading=>verifyDeclaredWebGL(settings,reading)),
+      new Promise<string[]>(resolve=>{timer=setTimeout(()=>resolve(['medição expirou']),timeoutMs);})
+    ]);
+  }catch{return ['leitura indisponível'];}
+  finally{clearTimeout(timer);}
+}

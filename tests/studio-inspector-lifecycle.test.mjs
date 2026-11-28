@@ -112,3 +112,11 @@ test('falha nativa informa código e linha sem repassar o stderr do Chromium',{s
     return true;
   });
 });
+test('encerramento nativo libera a abertura mesmo com a conexão ainda pendente',async()=>{
+  const {whileBrowserIsAlive}=await load('src/main/profile-endpoint.ts',{});
+  const child=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null});
+  const connecting=whileBrowserIsAlive(child,()=>new Promise(()=>{}));
+  child.exitCode=1;child.emit('exit',1);
+  await assert.rejects(connecting,/encerrou durante a conexão/);
+  assert.equal(child.listenerCount('exit'),0);
+});

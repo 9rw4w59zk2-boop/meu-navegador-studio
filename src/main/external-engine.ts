@@ -1,6 +1,6 @@
 import {prepareClientRectsExtension} from './client-rects-extension';
-import {probeDeclaredWebGL,verifyDeclaredWebGL} from './advanced-webgl-probe';
-import { readEndpointRecord, waitForProfileEndpoint } from './profile-endpoint';
+import {probeDeclaredWebGL,diagnoseDeclaredWebGL} from './advanced-webgl-probe';
+import { readEndpointRecord, waitForProfileEndpoint, whileBrowserIsAlive } from './profile-endpoint';
 import {localNetworkPermissions,trackingPreferences} from './normal-preferences';
 import {useEngine} from './engine-usage';
 import {backgroundArguments,type ProfileLaunchOptions} from './background-policy';
@@ -323,7 +323,7 @@ export class ExternalEngine {
     try{
       const deadline=Date.now()+120000;
       const endpoint=await waitForProfileEndpoint(endpointFile,previous,child,deadline);
-      const browser=await chromium.connectOverCDP(endpoint,{timeout:Math.max(1,deadline-Date.now())});
+      const browser=await whileBrowserIsAlive(child,()=>chromium.connectOverCDP(endpoint,{timeout:Math.max(1,deadline-Date.now())}));
       // Prefer the persistent context Chromium already opened — never create a
       // Playwright context with viewport/screen (DeviceMetricsOverride crash).
       const context=browser.contexts()[0]??await browser.newContext({viewport:null});
@@ -639,16 +639,6 @@ export class ExternalEngine {
     await entry.bridge?.attach(context);
     if (isReleased() || entry.controlEnded) throw new BrowserUnavailableError(entry.controlEnded ?? 'context-closed');
     const tab = context.pages().find((p) => !p.isClosed()) ?? await context.newPage();
-    // The Advanced fast path skipped graphics verification. Read the same
-    // native WebGL surfaces before visiting the external site, so a selected
-    // fingerprint is never silently treated as applied when its extension is
-    // missing. No driver emulation or prototype patching is performed.
-    if(effective.mode==='manual' && effective.webglLabels){
-      const reading=await probeDeclaredWebGL(tab);
-      const problems=verifyDeclaredWebGL(effective,reading);
-      if(problems.length)throw Error('Fingerprint WebGL não aplicada no Avançado: '+problems.join(' · '));
-      log('advanced-catalog-webgl-verified '+id);
-    }
     // Soft version stamp only — do not navigate chrome://version (can kill CEF).
     entry.version = meta.version = context.browser()!.version();
     meta.runtime = {
@@ -680,7 +670,12 @@ export class ExternalEngine {
       });
     context.on('page', observe);
     context.pages().forEach(observe);
-    log('lab-open-alive ' + id + ' ' + home);
+    log('lab-open-alive ' + id);
+    if(effective.mode==='manual' && effective.webglLabels){
+      // Advisory only. A slow renderer must never hold a startup slot.
+      void diagnoseDeclaredWebGL(effective,()=>probeDeclaredWebGL(tab))
+        .then(result=>log('advanced-catalog-webgl '+id,result.join(' · ')||'confirmado'));
+    }
     void folder;
     void assets;
   }

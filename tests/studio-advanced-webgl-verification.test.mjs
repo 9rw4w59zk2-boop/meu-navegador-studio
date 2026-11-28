@@ -10,7 +10,7 @@ async function load(path){
  return mod.exports;
 }
 const {applyNormalCatalogGraphics}=await load('src/shared/normal-catalog-graphics.ts');
-const {verifyDeclaredWebGL}=await load('src/main/advanced-webgl-probe.ts');
+const {verifyDeclaredWebGL,diagnoseDeclaredWebGL}=await load('src/main/advanced-webgl-probe.ts');
 const identity={version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
  noise:['canvas','audio','webglExport'],individualNoise:['canvas','audio'],graphics:'reduced'};
 const graphics={vendor:'Google Inc. (AMD)',renderer:'ANGLE (AMD)',unmaskedVendor:'Google Inc. (AMD)',unmaskedRenderer:'ANGLE (AMD)'};
@@ -40,4 +40,10 @@ test('probe compara os quatro rótulos em WebGL 1 e WebGL 2 e acusa extensão fa
   'webgl: WEBGL_debug_renderer_info indisponível']);
  assert.deepEqual(verifyDeclaredWebGL(settings,{webgl:good,webgl2:{...good,unmaskedRenderer:'outra'}}),[
   'webgl2: unmaskedRenderer divergente']);
+});
+
+test('falha e timeout do diagnóstico retornam avisos independentes da abertura',async()=>{
+ const settings=applyNormalCatalogGraphics(identity,graphics);
+ assert.deepEqual(await diagnoseDeclaredWebGL(settings,async()=>{throw Error();}),['leitura indisponível']);
+ assert.deepEqual(await diagnoseDeclaredWebGL(settings,()=>new Promise(()=>{}),5),['medição expirou']);
 });
