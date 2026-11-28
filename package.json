@@ -1,7 +1,7 @@
 {
   "name": "meu-navegador-studio",
   "productName": "Meu Navegador Studio",
-  "version": "0.4.9",
+  "version": "0.4.10-rc.1",
   "private": true,
   "license": "UNLICENSED",
   "description": "Studio 0.4.2 base with Linux runtime support",
