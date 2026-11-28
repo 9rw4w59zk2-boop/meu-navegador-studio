@@ -1,10 +1,10 @@
 {
   "name": "meu-navegador-studio",
   "productName": "Meu Navegador Studio",
-  "version": "0.4.10-rc.1",
+  "version": "1.0.0",
   "private": true,
   "license": "UNLICENSED",
-  "description": "Studio 0.4.2 base with Linux runtime support",
+  "description": "Meu Navegador Studio 1.0.0 para Windows",
   "main": "dist/main.cjs",
   "engines": {
     "node": ">=22.12.0"
