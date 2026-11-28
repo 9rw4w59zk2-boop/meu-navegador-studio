@@ -51,6 +51,15 @@ export const AJUSTES_REFORCADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   clientRects:'off', canvas: 'noise', audio: 'noise', webglImage: 'noise', webglMetadata: 'off',
   fontes: 'on', graficos: 'on', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
 })
+/** Opt-in QA reference based on the manually configured Normal privacy switches.
+ * Fingerprint catalog selection is independent and remains active.
+ */
+export const AJUSTES_REFERENCIA_NORMAL: Readonly<AjustesPrivacidade> = Object.freeze({
+  clientRects:'off', canvas:'noise', audio:'noise', webglImage:'off', webglMetadata:'mask',
+  fontes:'off', graficos:'off', hardware:'off', dnt:'off', cookiesTerceiros:'off',
+  redeLocal:'off', rtc:'altered', localizacao:'native'
+})
+
 export const AJUSTES_DESLIGADOS: Readonly<AjustesPrivacidade> = Object.freeze({
   clientRects:'off', canvas: 'off', audio: 'off', webglImage: 'off', webglMetadata: 'off',
   fontes: 'off', graficos: 'off', hardware: 'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native'
