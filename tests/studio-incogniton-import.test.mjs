@@ -33,8 +33,14 @@ test('separador ponto e vírgula aceita vírgulas nas notas e aspas',()=>{
  '"Empresa, B";"nota; com ""texto""";real\n';
  const data=parseIncognitonCsv(csv);
  assert.equal(data.rows[0].name,'Empresa, B');
- assert.equal(data.rows[0].identity.webRTC,'inherit');
+ assert.equal(data.rows[0].identity.mode,'automatic');
 });
+test('CSV sem ajustes ou com WebRTC real gera identidade nativa automática',()=>{
+ const data=parseIncognitonCsv('profile_name,WebRTC_behavior\\nSem ajustes,\\nNativo,real\\n'.replaceAll('\\n','\n'));
+ assert.equal(data.rows.length,2);
+ assert.ok(data.rows.every(row=>row.identity.mode==='automatic'));
+});
+
 test('rejeita CSV malformado, versões sem suporte e dados inválidos',()=>{
  assert.throws(()=>parseIncognitonCsv('foo,bar\na,b\n'),/profile_name/);
  assert.throws(()=>parseIncognitonCsv('profile_name;simulated_operating_system\nX;macOS\n'),/Windows/);
