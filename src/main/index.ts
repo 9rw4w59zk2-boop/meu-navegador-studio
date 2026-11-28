@@ -102,14 +102,14 @@ async function start() {
       let observed:unknown=null,observationStatus='perfil não medido';
       if(manager){
         try{
-          const context=manager.automationContext(p.id);
+          const context=await manager.automationContext(p.id);
           const page=context.pages().find(x=>!x.isClosed() && x.url().startsWith('https://pixelscan.net/'))||
             context.pages().find(x=>!x.isClosed() && x.url().startsWith('https://'))||
             context.pages().find(x=>!x.isClosed());
           if(page){
             observed=await page.evaluate(async()=>{
               const read=(mode:'webgl'|'webgl2')=>{
-                const gl=document.createElement('canvas').getContext(mode);
+                const gl=document.createElement('canvas').getContext(mode) as WebGLRenderingContext|WebGL2RenderingContext|null;
                 if(!gl)return null;
                 const ext=gl.getExtension('WEBGL_debug_renderer_info');
                 const result={extension:!!ext,vendor:gl.getParameter(gl.VENDOR),
