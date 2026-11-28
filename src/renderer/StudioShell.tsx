@@ -5,6 +5,7 @@ import {StudioUpdates} from './StudioWorkspace';
 import {AdvancedWorkspace} from './advanced/AdvancedWorkspace';
 import {advancedNavigation,type AdvancedSection} from './advanced/navigation';
 import './shell.css';
+import './minimal-premium.css';
 
 type Mode='normal'|'advanced';
 type NavIcon='profiles'|'groups'|'proxy'|'extension'|'settings'|'updates'|'live'|'windows'|'computer'|'hardware'|'image'|'video'|'gallery'|'prompt'|'logs'|'star'|'help'|'server';
@@ -105,7 +106,7 @@ export function StudioShell({runtime,children}:{runtime?:Runtime;children:ReactN
     </aside>
     {notice&&<p role="alert" className="shell-notice">{notice}</p>}
     <div className="mode-surface normal-surface" hidden={mode!=='normal'||updates}>
-      <div className="workspace-heading"><div><span className="workspace-kicker">MODO NORMAL</span><h1>{normalSection==='Perfis'?'Seus perfis':normalSection}</h1><p>{normalSection==='Perfis'?'Navegue, organize e retome suas sessões.':'Seu espaço pessoal de navegação.'}</p></div><span className="scope-chip"><span aria-hidden="true"/>Catálogo pessoal</span></div>
+      <div className="workspace-heading"><div><span className="workspace-kicker">MEU NAVEGADOR STUDIO · MODO NORMAL</span><h1>{normalSection==='Perfis'?'Perfis de Navegador':normalSection}</h1><p>{normalSection==='Perfis'?'Gerencie seus perfis, proxies e ambientes de navegação com segurança e simplicidade.':'Seu espaço pessoal de navegação.'}</p></div><span className="scope-chip"><span aria-hidden="true"/>Catálogo pessoal</span></div>
       <ProfileList runtime={runtime} section={normalSection} setSection={normal} active={mode==='normal'&&!updates}>{children}</ProfileList>
     </div>
     {visitedAdvanced&&<div className="mode-surface advanced-surface" hidden={mode!=='advanced'}><AdvancedWorkspace section={updates?'atualizacoes':advancedSection} onNavigate={advance}/></div>}
