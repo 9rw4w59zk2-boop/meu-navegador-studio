@@ -15,5 +15,5 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: node --test tests/studio-catalog-extended.test.mjs
+      - run: node --test tests/studio-catalog-extended.test.mjs tests/studio-catalog-pilot-gate.test.mjs
       - run: npm run build
