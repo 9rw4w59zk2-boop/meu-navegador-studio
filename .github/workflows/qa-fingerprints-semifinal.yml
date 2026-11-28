@@ -21,4 +21,4 @@ jobs:
       - name: Build
         run: npm run build
       - name: Fingerprints e cache
-        run: node --test tests/studio-fingerprint-pool.test.mjs tests/studio-catalog-measurement-stamp.test.mjs tests/studio-fingerprint-version-audit.test.mjs
+        run: node --test tests/studio-fingerprint-pool.test.mjs tests/studio-catalog-measurement-stamp.test.mjs tests/studio-fingerprint-version-audit.test.mjs tests/studio-fingerprint-stable-id.test.mjs
