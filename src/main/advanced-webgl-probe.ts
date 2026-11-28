@@ -8,6 +8,10 @@ export function verifyDeclaredWebGL(requested:IdentitySettings,reading:WebGLNati
   const expected=requested.webglLabels,problems:string[]=[];
   for(const type of ['webgl','webgl2'] as const){
     const row=reading[type];
+    if(type==='webgl2' && requested.restrictions?.includes('webgl2')){
+      if(row)problems.push('webgl2: contexto disponível apesar do bloqueio solicitado');
+      continue;
+    }
     if(!row){problems.push(type+': contexto indisponível');continue;}
     if(!row.extension){problems.push(type+': WEBGL_debug_renderer_info indisponível');continue;}
     for(const key of ['vendor','renderer','unmaskedVendor','unmaskedRenderer'] as const)

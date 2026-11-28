@@ -22,24 +22,26 @@ test('um único perfil ampliado no Normal; duplicação proibida; excluir libera
   store=new ProfileStore(join(dir,'normal.sqlite'),'normal');
   const first=store.create(settings('Primeiro'),id=>store.recordCatalog(id,receipt(1)));
   assert.equal(store.list().length,1);
-  assert.throws(()=>store.create(settings('Segundo'),id=>store.recordCatalog(id,receipt(2))),/Já existe um perfil Normal/);
+  assert.throws(()=>store.create(settings('Segundo'),id=>store.recordCatalog(id,receipt(2))),/apenas um perfil experimental/);
   assert.equal(store.list().length,1,'transação rejeitada não pode deixar perfil parcial');
   assert.throws(()=>store.duplicate(first),/duplicar/);
   store.close();store=undefined;
   store=new ProfileStore(join(dir,'normal.sqlite'),'normal');
-  assert.throws(()=>store.create(settings('Terceiro'),id=>store.recordCatalog(id,receipt(3))),/Já existe um perfil Normal/);
+  assert.throws(()=>store.create(settings('Terceiro'),id=>store.recordCatalog(id,receipt(3))),/apenas um perfil experimental/);
   store.markDeleting(first);store.finishDeletion(first);
   const next=store.create(settings('Novo teste'),id=>store.recordCatalog(id,receipt(4)));
   assert.equal(store.list()[0].id,next);
  }finally{store?.close();await rm(dir,{recursive:true,force:true});}
 });
 
-test('Avançado nunca pode gravar uma referência ampliada',async()=>{
+test('Avançado persiste a referência ampliada sem permitir duplicação',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'studio-advanced-trial-'));
  let store;
  try{
   store=new ProfileStore(join(dir,'advanced.sqlite'),'advanced');
-  assert.throws(()=>store.create(settings('Não permitido'),id=>store.recordCatalog(id,receipt(1))),/só pode ser testada no Modo Normal/);
-  assert.equal(store.list().length,0);
+  const id=store.create(settings('Experimental'),key=>store.recordCatalog(key,receipt(1)));
+  store.close();store=new ProfileStore(join(dir,'advanced.sqlite'),'advanced');
+  assert.equal(store.list()[0].catalogReference,receipt(1).id);
+  assert.throws(()=>store.duplicate(id),/duplicar/);
  }finally{store?.close();await rm(dir,{recursive:true,force:true});}
 });

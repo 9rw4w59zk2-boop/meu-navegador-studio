@@ -12,7 +12,7 @@ const mod={exports:{}};
 const output=await build({entryPoints:['src/shared/fingerprint-pool.ts'],bundle:true,platform:'node',format:'cjs',write:false});
 new Function('module','exports','require',output.outputFiles[0].text)(mod,mod.exports,createRequire(import.meta.url));
 
-test('catálogo ampliado mantém ordem, SHA e permite apenas seleção manual de um registro',async()=>{
+test('catálogo ampliado mantém ordem, SHA e exige seleção explícita da origem',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'studio-catalog-v2-'));
  try{
   const catalog=join(dir,'catalog.json'),manifest=join(dir,'manifest.json');
@@ -24,7 +24,7 @@ test('catálogo ampliado mantém ordem, SHA e permite apenas seleção manual de
   assert.equal(installed.sha256,sha);
   assert.deepEqual(JSON.parse(await readFile(installed.manifest,'utf8')),{schema:1,sha256:sha,count:2,source:'Claude export'});
   assert.equal(createHash('sha256').update(await readFile(installed.path)).digest('hex'),sha);
-  assert.throws(()=>mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'auto'},1),/desativada/);
+  assert.throws(()=>mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'auto'},1),/não selecionado/);
   assert.throws(()=>mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'manual',id:'dolphin-0001'},1),/não selecionado/);
   assert.deepEqual(mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'manual',id:'dolphin-0001',source:'expanded'},1),['dolphin-0001']);
  }finally{await rm(dir,{recursive:true,force:true});}

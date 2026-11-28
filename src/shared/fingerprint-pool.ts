@@ -218,13 +218,13 @@ export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,na
 export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):string[]{
   if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('Quantidade de perfis inválida.');
   if(!n)return [];
+  if(result.manualOnly && choice?.source!=='expanded')throw Error('Catálogo ampliado não selecionado corretamente.');
   if(choice?.mode==='manual'){
-    if(result.manualOnly && choice.source!=='expanded')throw Error('Catálogo ampliado não selecionado corretamente.');
     if(n!==1 || !result.eligible.some(e=>e.id===choice.id))throw Error('Seleção manual exige um registro compatível para um perfil.');
     return [choice.id];
   }
   if(choice?.mode!=='auto')throw Error('Escolha uma referência ou a seleção automática.');
-  if(result.manualOnly && (choice.source!=='expanded'||n>10))
+  if(result.manualOnly && n>10)
     throw Error('Catálogo ampliado: máximo 10 referências automáticas distintas por lote.');
 
   // With individual hardware support, auto batches pick distinct CPU/RAM pairs

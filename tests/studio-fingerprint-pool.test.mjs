@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {readFile,mkdtemp,rm,mkdir,writeFile} from 'node:fs/promises';
+import {readFile,mkdtemp,rm,mkdir,writeFile,realpath} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {createRequire} from 'node:module';
@@ -180,7 +180,7 @@ test('região manual preserva políticas e região automática exige rota; respo
 
 test('migração mantém a origem, reaproveita apenas a cópia identificada e recusa dados de outro motor ou chave vinculada',async()=>{
   const {prepareLegacyCopy}=await load('src/main/legacy-chromium-profile.ts');
-  const root=await mkdtemp(join(process.env.STUDIO_QA_ROOT||tmpdir(),'studio-migrate-unit-'));
+  const root=await mkdtemp(join(await realpath(process.env.STUDIO_QA_ROOT||tmpdir()),'studio-migrate-unit-'));
   const id='b5896587-0906-4d8a-8a1e-a354c6bb93d6';
   const old='privacy159-159.0.8154.33-b4bc6c1db7ebbde4-private',target='privacy160-160.0.8176.0-a5532b662e20d86e';
   const source=join(root,'compatibility-profiles',old,id);

@@ -31,6 +31,10 @@ test('preset reforçada não substitui o WebGL escolhido; Canvas/Audio preservad
 test('probe compara os quatro rótulos em WebGL 1 e WebGL 2 e acusa extensão faltante',()=>{
  const settings=applyNormalCatalogGraphics(identity,graphics),l=settings.webglLabels;
  const good={extension:true,...l};
+ const blocked={...settings,restrictions:['webgl2']};
+ assert.deepEqual(verifyDeclaredWebGL(blocked,{webgl:good,webgl2:null}),[]);
+ assert.match(verifyDeclaredWebGL(blocked,{webgl:good,webgl2:good})[0],/apesar do bloqueio/);
+ assert.match(verifyDeclaredWebGL(settings,{webgl:good,webgl2:null})[0],/indisponível/);
  assert.deepEqual(verifyDeclaredWebGL(settings,{webgl:good,webgl2:good}),[]);
  assert.deepEqual(verifyDeclaredWebGL(settings,{webgl:{...good,extension:false},webgl2:good}),[
   'webgl: WEBGL_debug_renderer_info indisponível']);
