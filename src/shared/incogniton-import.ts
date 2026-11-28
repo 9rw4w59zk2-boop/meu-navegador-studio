@@ -3,6 +3,10 @@ import {validateIdentity,type IdentitySettings} from './identity';
 export type IncognitonImportRow={
   name:string; group:string; home:string; tags:string; identity:IdentitySettings;
   sourceRow:number;
+  proxyUrl:string|null;
+  proxyUsername:string|null;
+  proxyPassword:string|null;
+  fingerprintId:string|null;
 };
 export type IncognitonImportPreview={
   rows:IncognitonImportRow[];
@@ -57,7 +61,10 @@ function parseCsv(data:string):string[][]{
 }
 
 const consumed=new Set(['profile_name','profile_group','group','profile_notes',
-  'timezone_timezone_name','webrtc_behavior','simulated_operating_system']);
+  'timezone_timezone_name','webrtc_behavior','simulated_operating_system',
+  'proxy_proxy_url','proxy_proxy_type','proxy_proxy_host','proxy_proxy_port',
+  'proxy_proxy_username','proxy_proxy_password','proxy_username','proxy_password',
+  'proxy_host','proxy_port','proxy_type','studio_fingerprint_id']);
 export function parseIncognitonCsv(contents:string):IncognitonImportPreview {
   if(typeof contents!=='string'||contents.length>3_000_000)throw Error('O arquivo CSV excede o limite de 3 MB.');
   const data=contents.replace(/^\uFEFF/,'');
@@ -92,11 +99,33 @@ export function parseIncognitonCsv(contents:string):IncognitonImportPreview {
           referenceTimeZone:zone||null,
           webRTC:rtc==='disabled'?'blocked':rtc==='altered'?'altered':'inherit'})
       : validateIdentity({version:1,mode:'automatic'});
+    const proxyUrl=key(values,'proxy_proxy_url');
+    const proxyHost=key(values,'proxy_proxy_host')||key(values,'proxy_host');
+    const proxyPort=key(values,'proxy_proxy_port')||key(values,'proxy_port');
+    const proxyType=key(values,'proxy_proxy_type')||key(values,'proxy_type')||'http';
+    const proxyUsername=key(values,'proxy_proxy_username')||key(values,'proxy_username');
+    const proxyPassword=key(values,'proxy_proxy_password')||key(values,'proxy_password');
+    if((proxyUsername&&!proxyPassword)||(!proxyUsername&&proxyPassword))
+      throw Error('Linha '+(index+2)+': usuário e senha do proxy devem estar completos.');
+    if((proxyHost&&!proxyPort)||(!proxyHost&&proxyPort))
+      throw Error('Linha '+(index+2)+': informe host e porta do proxy.');
+    if(proxyUrl && proxyHost)throw Error('Linha '+(index+2)+': escolha URL ou host/porta do proxy, não ambos.');
+    if(proxyType && !['http','https','socks5','socks5h'].includes(proxyType.toLowerCase()))
+      throw Error('Linha '+(index+2)+': tipo de proxy desconhecido.');
+    const endpoint=proxyUrl || (proxyHost?`${proxyType.toLowerCase()==='socks5h'?'socks5':proxyType.toLowerCase()}://${proxyHost}:${proxyPort}`:null);
+    if((proxyUsername||proxyPassword)&&!endpoint)throw Error('Linha '+(index+2)+': credenciais sem endereço de proxy.');
+    if(endpoint && (endpoint.length>4096 || /[\\x00-\\x1f\\x7f]/.test(endpoint)))
+      throw Error('Linha '+(index+2)+': endereço de proxy inválido.');
+    const fp=key(values,'studio_fingerprint_id');
+    if(fp && fp!=='auto' && !/^dolphin-\\d{4,6}$/.test(fp))
+      throw Error('Linha '+(index+2)+': studio_fingerprint_id deve ser auto ou um ID dolphin-0001 válido.');
     const notes=key(values,'profile_notes');
     if(notes)warnings.push('Notas do Incogniton não são transferidas (linha '+(index+2)+').');
-    rows.push({name,group,home:'',tags:'',identity,sourceRow:index+2});
+    rows.push({name,group,home:'',tags:'',identity,sourceRow:index+2,
+      proxyUrl:endpoint,proxyUsername:proxyUsername||null,proxyPassword:proxyPassword||null,
+      fingerprintId:headers.includes('studio_fingerprint_id')?(fp||'auto'):null});
   }
   if(ignoredColumns.length)warnings.push('Colunas não transferidas: '+ignoredColumns.join(', ')+'.');
-  warnings.push('Cookies, senhas, extensões, histórico, proxies e fingerprints proprietárias não são transferidos pelo CSV.');
+  warnings.push('Cookies, senhas de sites, extensões, histórico e sessões não são transferidos pelo CSV. Proxies informados no arquivo serão configurados; credenciais serão protegidas no Windows. IDs Studio usam o catálogo instalado, não convertem fingerprints proprietárias.');
   return {rows,warnings,ignoredColumns,sourceRows:matrix.length};
 }
