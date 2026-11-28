@@ -69,7 +69,10 @@ export async function startIndividualControl<T>(spawnBrowser:(args:string[])=>Ch
   const deadline=Date.now()+120000;
   for(let attempt=0;attempt<3;attempt++){
     const port=await lease();
-    const args=['--enable-automation','--remote-debugging-address='+loopback,'--remote-debugging-port='+port];
+    // CDP needs only a loopback debugging port. Do not pass --enable-automation:
+    // Chromium sets navigator.webdriver from that switch, and connectOverCDP /
+    // Ao vivo / F5 / abas work without it. Ports and ownership checks are unchanged.
+    const args=['--remote-debugging-address='+loopback,'--remote-debugging-port='+port];
     let child:ChildProcess|undefined;
     try{
       child=spawnBrowser(args);

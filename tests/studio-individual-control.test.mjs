@@ -19,9 +19,16 @@ const win={skip:process.platform!=='win32'};
 const getPort=args=>Number(args.find(a=>a.startsWith('--remote-debugging-port=')).split('=')[1]);
 const spawnNode=code=>spawn(process.execPath,['-e',code],{stdio:'ignore',windowsHide:true});
 function listening(args){
+ assert.ok(!args.includes('--enable-automation'),'CDP individual não deve passar --enable-automation');
+ assert.ok(args.some(a=>a.startsWith('--remote-debugging-port=')),'porta CDP obrigatória');
  const port=getPort(args);
  return spawnNode(`require('http').createServer((q,s)=>s.end(JSON.stringify({webSocketDebuggerUrl:'ws://127.0.0.1:${port}/devtools/browser/11111111-1111-4111-8111-111111111111'}))).listen(${port},'127.0.0.1')`);
 }
+test('args de controle não incluem --enable-automation',()=>{
+ const args=['--remote-debugging-address=127.0.0.1','--remote-debugging-port=4000'];
+ assert.equal(args.includes('--enable-automation'),false);
+ assert.ok(args.some(a=>a.startsWith('--remote-debugging-port=')));
+});
 test('colisão real no handoff tenta outra porta, preserva o listener alheio e permite nova abertura',win,async()=>{
  const foreign=createServer(), ports=[];
  try{
