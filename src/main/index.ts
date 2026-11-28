@@ -386,6 +386,7 @@ async function start() {
     getIdentity: (_parent: BrowserWindow, id: unknown) => store.identity(id).requested,
     setIdentity: (_parent: BrowserWindow, id: unknown, settings: unknown) => profiles.setIdentity(id, settings),
     inspect: (parent: BrowserWindow, id: unknown) => profiles.inspect(id, parent),
+    revealProxyCredentials: (_parent: BrowserWindow,id:unknown)=>profiles.revealProxyCredentials(id),
     setProxy: (parent: BrowserWindow, id: unknown, endpoint: unknown, choice: unknown) =>
       profiles.setProxy(id, endpoint, choice as ProxyAuth, parent),
     setSharedLock:(_parent:BrowserWindow,id:unknown,enabled:unknown)=>profiles.setSharedLock(id,enabled),
