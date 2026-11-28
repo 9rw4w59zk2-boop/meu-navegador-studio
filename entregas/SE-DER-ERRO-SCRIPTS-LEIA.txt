@@ -1,0 +1,8 @@
+VERSAO CORRETA (flat)
+Se o .bat pedir tecla no COMECO e depois procurar ..\scripts\aplicar-patch...
+voce ainda esta na versao VELHA. Apague a pasta COMPILATION e extraia este zip de novo.
+Arquivos obrigatorios NA MESMA PASTA:
+  1-RODE-AQUI.bat  (ou COMPILAR-MASCARA-CDP.bat)
+  aplicar-patch-cdp-runtime.py
+  chromium160-cdp-runtime-enable.patch
+A versao nova NAO pausa no comeco; ela mostra \"Pacote encontrado (flat)\" e \"Python OK\".
