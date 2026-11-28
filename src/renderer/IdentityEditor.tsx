@@ -589,7 +589,8 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
             <small>MAC é apenas referência local. O nome altera rótulos de câmera/microfone após permissão; não altera MAC físico, hardware nem o nome do Windows.</small>
           </More>
             <Card title="Inicialização">
-              <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Nome do perfil na janela</label>
+              <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Mostrar identificação do perfil no canto do Chromium</label>
+              <small>Ao abrir, o Studio adiciona um ícone identificador à barra de extensões. Fixe-o uma vez no menu Extensões (ícone de quebra-cabeça) para deixá-lo visível junto ao avatar. O ícone mostra uma abreviação; ao clicar ou passar o mouse, você vê o nome completo. A opção também informa o nome da janela ao Chromium.</small>
               <label>Abas HTTPS adicionais na abertura<textarea rows={2} value={startupPages} onChange={e=>setStartupPages(e.target.value)} placeholder="Uma URL por linha"/></label>
               <More label="Argumentos do Chromium">
                 <label><input type="checkbox" checked={reducedMotion} onChange={e=>setReducedMotion(e.target.checked)}/>Argumento de inicialização · --force-prefers-reduced-motion</label>
