@@ -223,7 +223,9 @@ export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,na
 export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):string[]{
   if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('Quantidade de perfis inválida.');
   if(!n)return [];
-  if(result.manualOnly && choice?.source!=='expanded')throw Error('Catálogo ampliado não selecionado corretamente.');
+  // The verified active catalog determines its own source. Older saved selections
+  // may omit the former expanded marker; it must never block an existing catalog.
+
   if(choice?.mode==='manual'){
     if(n!==1 || !result.eligible.some(e=>e.id===choice.id))throw Error('Seleção manual exige um registro compatível para um perfil.');
     return [choice.id];
