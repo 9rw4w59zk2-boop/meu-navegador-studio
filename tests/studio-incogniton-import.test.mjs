@@ -13,7 +13,7 @@ async function load(path){
  new Function('module','exports','require',bundle.outputFiles[0].text)(module,module.exports,createRequire(import.meta.url));
  return module.exports;
 }
-const {parseIncognitonCsv}=await load('src/shared/incogniton-import.ts');
+const {parseIncognitonCsv,csvReferencePrivacy}=await load('src/shared/incogniton-import.ts');
 const {ProfileStore}=await load('src/main/profile-store.ts');
 
 test('importa CSV Incogniton com campos oficiais, UTF-8 e WebRTC',()=>{
@@ -29,6 +29,27 @@ test('importa CSV Incogniton com campos oficiais, UTF-8 e WebRTC',()=>{
  assert.ok(!data.ignoredColumns.includes('proxy_proxy_url'));
  assert.equal(data.rows[0].home,'');
 });
+test('importação opcional copia as seis escolhas manuais sem perder o fuso',()=>{
+ const from=parseIncognitonCsv('profile_name,Timezone_timezone_name\\nConta,America/Sao_Paulo\\n'.replaceAll('\\n','\n')).rows[0].identity;
+ const identity=csvReferencePrivacy(from);
+ assert.equal(identity.mode,'manual');
+ assert.equal(identity.webRTC,'altered');
+ assert.equal(identity.referenceTimeZone,'America/Sao_Paulo');
+ assert.deepEqual(identity.noise,['canvas','audio']);
+ assert.deepEqual(identity.individualNoise,['canvas','audio']);
+ assert.equal(identity.nativeWebglInfo,true);
+ assert.equal(identity.maskWebgl,undefined);
+ assert.equal(identity.webglLabels,undefined);
+ assert.equal(identity.graphics,undefined);
+ assert.equal(identity.restrictions?.includes('webgpu')??false,false);
+});
+test('identidade automática do CSV pode receber política manual por opção',()=>{
+ const identity=csvReferencePrivacy({version:1,mode:'automatic'});
+ assert.equal(identity.mode,'manual');
+ assert.equal(identity.webRTC,'altered');
+ assert.deepEqual(identity.noise,['canvas','audio']);
+});
+
 test('CSV aceita proxy por linha e fingerprint individual, com IDs estáveis',()=>{
  const csv=[
  'profile_name,Proxy_proxy_url,Proxy_proxy_username,Proxy_proxy_password,studio_fingerprint_id',
