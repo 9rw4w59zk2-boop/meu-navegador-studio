@@ -11,7 +11,7 @@ export type CatalogReceipt={id:string;sha256:string;version:string;windowSize:st
 const measured=new Map<string,{stamp:string;result:Promise<PoolResult>}>();
 /** The 2,000-entry built-in catalog stays intact. An imported external catalog
  * is opt-in, tied to a verified manifest, and stored outside the application.
- * Only the manual one-profile selection is enabled for this unmeasured catalog.
+ * Unmeasured records remain opt-in, with validation for each selected profile.
  */
 async function catalogSource(){
   const directory=join(app.getPath('userData'),'fingerprint-catalogs');
@@ -55,8 +55,6 @@ export async function reserveReferences(key:string,choice:CatalogChoice|undefine
     throw Error('Selecione o catálogo ampliado explicitamente.');
   if(!pool.manualOnly && choice.mode==='manual' && choice.source==='expanded')
     throw Error('O catálogo ampliado não está ativo neste modo.');
-  if(pool.manualOnly && n>(workspace==='advanced'?10:1))
-    throw Error('Limite experimental: 1 Normal ou 10 Avançados por lote.');
   return selectEntries(pool,choice,n).map(id=>{
     const entry=pool.eligible.find(e=>e.id===id)!;
     return {id,sha256:pool.catalogDigest??poolDigest,version:pool.version,native:pool.native,hardware:entry.hardware,graphics:entry.graphics,windowSize:entry.windowSize,...(pool.manualOnly?{trial:true as const}:{})};
