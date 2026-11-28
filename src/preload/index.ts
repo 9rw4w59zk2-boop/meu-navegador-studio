@@ -24,6 +24,7 @@ function profileAPI(prefix:'profiles'|'advanced-profiles'):Desktop['profiles'] {
     getIdentity: id => ipcRenderer.invoke(prefix+':getIdentity', id),
     setIdentity: (id, settings) => ipcRenderer.invoke(prefix+':setIdentity', id, settings),
     inspect: id => ipcRenderer.invoke(prefix+':inspect', id),
+    revealProxyCredentials:id=>ipcRenderer.invoke(prefix+':revealProxyCredentials',id),
     setProxy: (id, endpoint, choice) => ipcRenderer.invoke(prefix+':setProxy', id, endpoint, choice),
     setSharedLock:(id,enabled)=>ipcRenderer.invoke(prefix+':setSharedLock',id,enabled),
     rotationOrigin:id=>ipcRenderer.invoke(prefix+':rotationOrigin',id),
