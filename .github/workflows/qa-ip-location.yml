@@ -1,0 +1,20 @@
+name: QA localização por IP
+on:
+  push:
+    branches:
+      - fix/localizacao-automatica-raio-real-0410
+  workflow_dispatch:
+jobs:
+  regional:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/studio-ip-region-radius.test.mjs
+      - run: npm run build
