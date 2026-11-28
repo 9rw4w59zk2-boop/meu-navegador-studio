@@ -32,6 +32,7 @@ import { ProfileManager } from './profile-manager';
 import { log } from './log';
 import {checkCatalog} from './catalog-session';
 import {auditIdentityPolicy,compareIdentityPolicies} from './identity-policy-audit';
+import {summarizeAutomationSignals} from './automation-signal-report';
 import {assessAdvancedWebGLBatch} from './advanced-webgl-report';
 import type {WebGLNativeProbe} from './advanced-webgl-probe';
 import type {ProxyAuth} from '../shared/proxy';
@@ -176,7 +177,8 @@ async function start() {
           }
         }catch{observationStatus='leitura indisponível no perfil aberto';}
       }
-      return {profileId:p.id,name:p.name,fingerprint:p.catalogReference!,savedPolicy,launch,requested:{
+      const automationDiagnostics=summarizeAutomationSignals(launch.control,observed);
+      return {profileId:p.id,name:p.name,fingerprint:p.catalogReference!,savedPolicy,launch,automationDiagnostics,requested:{
         hardware:requested.mode==='manual'?requested.hardware:null,
         display:requested.mode==='manual'?requested.display:null,
         languages:requested.mode==='manual'?requested.languages:[],
