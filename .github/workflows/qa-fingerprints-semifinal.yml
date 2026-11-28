@@ -1,0 +1,24 @@
+name: QA fingerprints Grok160 semifinal
+on:
+  push:
+    branches:
+      - release-candidate/semifinal-grok160-limites-preservados
+jobs:
+  validate:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Build
+        run: npm run build
+      - name: Fingerprints e cache
+        run: node --test tests/studio-fingerprint-pool.test.mjs tests/studio-catalog-measurement-stamp.test.mjs tests/studio-fingerprint-version-audit.test.mjs
