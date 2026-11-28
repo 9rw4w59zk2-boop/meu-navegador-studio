@@ -1,5 +1,6 @@
 import {prepareClientRectsExtension} from './client-rects-extension';
 import {probeDeclaredWebGL,diagnoseDeclaredWebGL} from './advanced-webgl-probe';
+import {auditControlFlags,type ControlModeAudit} from './automation-control-audit';
 import { readEndpointRecord, waitForProfileEndpoint, whileBrowserIsAlive } from './profile-endpoint';
 import {localNetworkPermissions,trackingPreferences} from './normal-preferences';
 import {useEngine} from './engine-usage';
@@ -114,6 +115,7 @@ export class ExternalEngine {
   private readonly launchedProcess=new WeakMap<BrowserContext,ChildProcess>();
   private readonly connectedBrowser=new WeakMap<BrowserContext,Browser>();
   private readonly launchAuditByContext=new WeakMap<BrowserContext,string[]>();
+  private readonly controlAuditByContext=new WeakMap<BrowserContext,ControlModeAudit>();
   private versionFile?:{stamp:string;version:Promise<string|null>};
   private async checkStorage(id:string, identity:IdentitySettings) {
     await verifyBundledRuntime(this.executable);
@@ -162,11 +164,12 @@ export class ExternalEngine {
   clearError(id: string) { this.errors.delete(id); }
   // Read-only inventory of policy switches actually passed to the navigation process.
   // Never export proxy credentials, paths, tokens, extensions or arbitrary launch flags.
-  launchPolicyAudit(input:unknown):{status:'not-running'|'unavailable'|'captured';switches:string[]}{
+  launchPolicyAudit(input:unknown):{status:'not-running'|'unavailable'|'captured';switches:string[];control?:ControlModeAudit}{
     const id=profileId(input),entry=this.running.get(id);
     if(!entry || entry.mode!=='laboratory')return {status:'not-running',switches:[]};
     const switches=entry.context && this.launchAuditByContext.get(entry.context);
-    return switches?{status:'captured',switches:[...switches]}:{status:'unavailable',switches:[]};
+    const control=entry.context && this.controlAuditByContext.get(entry.context);
+    return switches?{status:'captured',switches:[...switches],...(control?{control}:{})}:{status:'unavailable',switches:[]};
   }
   async automationContext(input:unknown):Promise<BrowserContext>{
     const id=profileId(input);
@@ -343,6 +346,7 @@ export class ExternalEngine {
       const context=browser.contexts()[0]??await browser.newContext({viewport:null});
       this.launchedExecutable.set(context,canonical(checkedBinary));
       this.launchAuditByContext.set(context,policySwitches);
+      this.controlAuditByContext.set(context,auditControlFlags(launchArgs));
       this.launchedProcess.set(context,child);
       this.connectedBrowser.set(context,browser);
       const stop=()=>{
