@@ -3,7 +3,7 @@ import {validateDisplay} from './display';
 
 type Fields = Record<string, unknown>;
 type Limits = Record<string, number | number[]>;
-export type CatalogChoice = {mode:'auto'} | {mode:'manual';id:string};
+export type CatalogChoice = {mode:'auto'} | {mode:'manual';id:string;source?:'expanded'};
 export interface CatalogEntry {
   id:string; ua:string; platform:string; os:string; arch:string; cpu:number; ram:number;
   cpuMode:unknown; memoryMode:unknown;
@@ -219,6 +219,7 @@ export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):s
   if(!Number.isSafeInteger(n)||n<0||n>100)throw Error('Quantidade de perfis inválida.');
   if(!n)return [];
   if(choice?.mode==='manual'){
+    if(result.manualOnly && choice.source!=='expanded')throw Error('Catálogo ampliado não selecionado corretamente.');
     if(n!==1 || !result.eligible.some(e=>e.id===choice.id))throw Error('Seleção manual exige um registro compatível para um perfil.');
     return [choice.id];
   }

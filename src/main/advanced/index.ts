@@ -459,7 +459,7 @@ async function criarLote(o: OpcoesCriacaoMassa): Promise<ProgressoCriacao> {
   const jaExistem = await nativeProfiles.listarPerfis()
   const existingNames=new Set(jaExistem.map(p=>p.nome))
   const newCount=Array.from({length:o.quantidade},(_,i)=>o.nomeBase+' '+(o.comecarDe+i)).filter(name=>!existingNames.has(name)).length
-  const reservations=o.catalog?await (await import('../catalog-session')).reserveReferences('primary',o.catalog,newCount):[]
+  const reservations=o.catalog?await (await import('../catalog-session')).reserveReferences('primary',o.catalog,newCount,'advanced'):[]
   if (typeof o.manterAtivas === 'boolean' && o.manterAtivas !== store.config.manterAtivas)
     store.setConfig({ manterAtivas: o.manterAtivas })
   const lista: Proxy[] = fornecidos.length ? mesclarNaLista(fornecidos) : []
@@ -582,7 +582,7 @@ async function adicionarNovos(n: number) {
     m.sistema === 'sorteado'
       ? sortearSistemas(n, m.porcentagens ?? { windows: 100, macos: 0, linux: 0 })
       : Array(n).fill(m.sistema)
-  const reservations=m.catalog?await (await import('../catalog-session')).reserveReferences('primary',m.catalog,n):[]
+  const reservations=m.catalog?await (await import('../catalog-session')).reserveReferences('primary',m.catalog,n,'advanced'):[]
   let numero = proximoNumero(perfis, m.nomeBase)
 
   let usarMeuIp = false

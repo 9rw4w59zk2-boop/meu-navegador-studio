@@ -25,7 +25,8 @@ test('catálogo ampliado mantém ordem, SHA e permite apenas seleção manual de
   assert.deepEqual(JSON.parse(await readFile(installed.manifest,'utf8')),{schema:1,sha256:sha,count:2,source:'Claude export'});
   assert.equal(createHash('sha256').update(await readFile(installed.path)).digest('hex'),sha);
   assert.throws(()=>mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'auto'},1),/desativada/);
-  assert.deepEqual(mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'manual',id:'dolphin-0001'},1),['dolphin-0001']);
+  assert.throws(()=>mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'manual',id:'dolphin-0001'},1),/não selecionado/);
+  assert.deepEqual(mod.exports.selectEntries({manualOnly:true,eligible:[{id:'dolphin-0001'}]},{mode:'manual',id:'dolphin-0001',source:'expanded'},1),['dolphin-0001']);
  }finally{await rm(dir,{recursive:true,force:true});}
 });
 test('importador rejeita divergência de hash',async()=>{

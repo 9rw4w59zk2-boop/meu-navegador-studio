@@ -136,7 +136,7 @@ export class ProfileManager {
 
   async createConfigured(settings:Settings,options:CreationOptions,parent:BrowserWindow){
     if(options?.catalog && settings.engine!=='privacy160')throw Error('O catálogo exige um motor Chromium compatível.');
-    const [receipt]=options?.catalog?await (await import('./catalog-session')).reserveReferences('primary',options.catalog,1):[];
+    const [receipt]=options?.catalog?await (await import('./catalog-session')).reserveReferences('primary',options.catalog,1,this.store.workspace):[];
     if(!options?.proxy || !options.identity)throw Error('Configuração de criação incompleta.');
     if(receipt&&settings.requiredChromium&&settings.requiredChromium!==receipt.version)
       throw Error('A versão fixada no perfil diverge do motor medido.');

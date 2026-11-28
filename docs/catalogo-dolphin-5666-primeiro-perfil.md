@@ -15,7 +15,7 @@ node scripts/importar-catalogo-dolphin.mjs "C:\lab\dados\catalogo-studio.json" "
 ```
 
 4. Inicie o Studio isolado usando exatamente essa USERDATA de QA. O código selecionará o catálogo novo via manifesto validado. Se nenhum catálogo novo existir, continua lendo o catálogo legado de 2.000.
-5. Em **Normal → Novo perfil → Fingerprint manual**, selecione um registro que tenha limites de CPU/RAM aplicáveis à capacidade medida. Apenas **um perfil** por vez neste catálogo. Registre o User-Agent observado (do Chromium 160; os UA 130–142 são referências históricas).
+5. Em **Normal → Novo perfil → Fingerprint manual**, selecione um registro que tenha limites de CPU/RAM aplicáveis à capacidade medida. **O banco de dados bloqueia uma segunda fingerprint ampliada enquanto existir o perfil Normal de teste.** Registre o User-Agent observado (do Chromium 160; os UA 130–142 são referências históricas).
 6. Salve a identidade/predefinição e compare com um perfil Avançado. Registre as diferenças do comparador e as medições de IPhey separadamente.
 
 O importador preserva a referência de 2.000 registros, não altera os registros históricos e não anuncia GPU/WebGPU históricos como efetivamente aplicados ao motor. A seleção manual inicialmente aplica os controles nativos existentes de CPU/RAM e janela; **a aplicação integral dos parâmetros WebGL/WebGPU do catálogo ainda exige testes e integração específicos**.
@@ -25,3 +25,9 @@ O importador preserva a referência de 2.000 registros, não altera os registros
 - Só marcar `homologado` após leitura real no Chromium. Não há promessa de nota IPhey.
 - Atestar manualmente testes de `node --test tests/studio-catalog-extended.test.mjs`, TypeScript/build no Windows e só depois testar uma janela.
 - Os registros do Claude com WebGL e WebGPU incompatíveis continuam sendo dados de referência, não dados de hardware comprovados.
+
+## Gate rígido Normal → Avançado
+- Apenas o Modo Normal lê o catálogo ampliado; o Avançado recebe exclusivamente o catálogo legado nesta candidata.
+- Um `CatalogChoice` com `source:'expanded'` é rejeitado no Avançado, mesmo quando o ID existe também no catálogo legado.
+- O primeiro perfil Normal com fingerprint ampliada ocupa uma vaga única no SQLite; a transação de criação rejeita perfis adicionais. Excluir o perfil de teste libera a vaga. Não existe liberação automática após passar no IPhey.
+- Depois do primeiro teste, salvar as opções do Normal e comparar com um perfil Avançado **sem** selecionar o catálogo ampliado no Avançado; só habilitar a aplicação do catálogo ali quando a etapa do Normal for aprovada e uma mudança distinta for homologada.

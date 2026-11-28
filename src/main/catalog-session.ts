@@ -7,7 +7,7 @@ import {primaryExecutable} from './primary-engine-path';
 import {measurePool,poolDigest,type CatalogExpectation} from './fingerprint-pool';
 import {selectEntries,type CatalogChoice,type PoolResult,type PoolHardware,type CatalogGraphics} from '../shared/fingerprint-pool';
 
-export type CatalogReceipt={id:string;sha256:string;version:string;windowSize:string;hardware?:PoolHardware;graphics?:CatalogGraphics;native:PoolHardware};
+export type CatalogReceipt={id:string;sha256:string;version:string;windowSize:string;hardware?:PoolHardware;graphics?:CatalogGraphics;native:PoolHardware;trial?:true};
 const measured=new Map<string,{stamp:string;result:Promise<PoolResult>}>();
 /** The 2,000-entry built-in catalog stays intact. An imported external catalog
  * is opt-in, tied to a verified manifest, and stored outside the application.
@@ -35,26 +35,35 @@ async function catalogSource(){
     throw Error('Manifesto do catálogo ampliado inválido.');
   return {file:extra,expectation:{sha256:metadata.sha256,count:metadata.count,extended:true} as CatalogExpectation};
 }
-export async function checkCatalog(key:unknown){
+export async function checkCatalog(key:unknown,workspace:'normal'|'advanced'='normal'){
   const primary=key==='primary';
   const release=current.find(x=>pinned.includes(x.id)&&(primary?x.id.startsWith('privacy160-'):x.id===key));
   if(!release)throw Error('Catálogo disponível apenas para os perfis do Chromium 160.0.8176.0 incluído.');
   const binary=await realpath(primary?primaryExecutable():join(app.getPath('userData'),'managed-engines',release.id,release.executable));
-  const source=await catalogSource();
+  // The imported catalog is never visible or selectable in Advanced until the
+  // Normal-only pilot has been explicitly approved in a later release.
+  const source=workspace==='normal'?await catalogSource():
+    {file:join(app.getAppPath(),'resources/fingerprints/dolphin-fingerprints-pool.json'),expectation:undefined};
   const info=await stat(binary),stamp=info.size+':'+info.mtimeMs+':'+(source.expectation?.sha256??poolDigest),
-    keyForMode=binary+(primary?'/primary':'/compat'),previous=measured.get(keyForMode);
+    keyForMode=binary+(primary?'/primary':'/compat')+'/'+workspace,previous=measured.get(keyForMode);
   if(previous?.stamp===stamp)return previous.result;
   const result=measurePool(source.file,binary,release.version,false,primary,source.expectation);
   const entry={stamp,result};measured.set(keyForMode,entry);
   try{return await result;}catch(error){if(measured.get(keyForMode)===entry)measured.delete(keyForMode);throw error;}
 }
-export async function reserveReferences(key:string,choice:CatalogChoice|undefined,n:number):Promise<CatalogReceipt[]>{
+export async function reserveReferences(key:string,choice:CatalogChoice|undefined,n:number,workspace:'normal'|'advanced'='normal'):Promise<CatalogReceipt[]>{
   if(choice===undefined||n===0)return [];
-  const pool=await checkCatalog(key);
+  if(workspace==='advanced' && choice.mode==='manual' && choice.source==='expanded')
+    throw Error('Catálogo ampliado ainda não liberado para o modo Avançado.');
+  const pool=await checkCatalog(key,workspace);
+  if(pool.manualOnly && (choice.mode!=='manual' || choice.source!=='expanded'))
+    throw Error('Escolha uma fingerprint ampliada no Modo Normal.');
+  if(!pool.manualOnly && choice.mode==='manual' && choice.source==='expanded')
+    throw Error('O catálogo ampliado não está ativo neste modo.');
   if(pool.manualOnly && (choice?.mode!=='manual' || n!==1))
     throw Error('O catálogo ampliado está disponível apenas para um perfil manual por teste.');
   return selectEntries(pool,choice,n).map(id=>{
     const entry=pool.eligible.find(e=>e.id===id)!;
-    return {id,sha256:pool.catalogDigest??poolDigest,version:pool.version,native:pool.native,hardware:entry.hardware,graphics:entry.graphics,windowSize:entry.windowSize};
+    return {id,sha256:pool.catalogDigest??poolDigest,version:pool.version,native:pool.native,hardware:entry.hardware,graphics:entry.graphics,windowSize:entry.windowSize,...(pool.manualOnly?{trial:true as const}:{})};
   });
 }

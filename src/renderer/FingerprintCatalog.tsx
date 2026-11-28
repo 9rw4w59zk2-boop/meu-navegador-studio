@@ -21,7 +21,7 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
         !!e.graphics?.renderer.toLowerCase().includes(normalizedQuery)).slice(0,100)??[])
     : result?.eligible??[];
   return <div className="campo"><label>Fingerprint do catálogo<select aria-label="Fingerprint do catálogo" value={choice?.mode??'none'} onChange={e=>{
-    const mode=e.target.value;onChange(mode==='manual'?{mode,id:''}:mode==='auto'?{mode}:undefined);
+    const mode=e.target.value;onChange(mode==='manual'?{mode,id:'',...(result?.manualOnly?{source:'expanded' as const}:{})}:mode==='auto'?{mode}:undefined);
   }}><option value="none">Usar configuração do perfil</option><option value="auto" disabled={!!result?.manualOnly}>Fingerprint automática</option><option value="manual">Fingerprint manual</option></select></label>
     {active&&<><small>O catálogo usa os gráficos do motor e configura o tamanho da janela. O monitor permanece nativo.</small><small>{error || (result?result.eligible.length+' de '+result.total+' referências de janela · '+result.distinct+' configurações distintas nos campos do catálogo e '+result.distinctWindows+' tamanhos de janela no Chromium '+result.version+'.':'Conferindo o motor em uma janela local temporária…')}</small>
       {result?.manualOnly && <small role="status">Catálogo ampliado: dados históricos sem medição. User-Agent 130–142 é referência; o navegador usa a versão nativa 160. Primeiro teste permitido: um perfil manual. WebGL/WebGPU exigem conferência real.</small>}
@@ -30,7 +30,7 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
       {result&&<small>A organização em grade pode redimensionar a janela depois de aberta.</small>}
       {error&&<button type="button" onClick={()=>retry(n=>n+1)}>Tentar novamente</button>}
       {result?.manualOnly&&choice?.mode==='manual'&&<label>Buscar registro<input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="ID, CPU, RAM ou renderizador"/></label>}
-      {result&&choice?.mode==='manual'&&result.eligible.length>0&&<label>Registro<select aria-label="Registro" value={choice.id} onChange={e=>onChange({mode:'manual',id:e.target.value},result.eligible.find(row=>row.id===e.target.value)?.manual)}><option value="">Escolher registro</option>
+      {result&&choice?.mode==='manual'&&result.eligible.length>0&&<label>Registro<select aria-label="Registro" value={choice.id} onChange={e=>onChange({mode:'manual',id:e.target.value,...(result.manualOnly?{source:'expanded' as const}:{})},result.eligible.find(row=>row.id===e.target.value)?.manual)}><option value="">Escolher registro</option>
         {selected && !visible.some(row=>row.id===selected.id) && <option value={selected.id}>{selected.label}</option>}
         {visible.map(row=><option value={row.id} key={row.id}>{result.supportsIndividualHardware ? row.label : row.id+' · janela '+row.windowSize.replace('x','×')}</option>)}</select></label>}
       {result?.supportsIndividualHardware&&selected?.manual&&<small>{selected.manual.issues.length?selected.manual.issues.join(' · '):individual?
