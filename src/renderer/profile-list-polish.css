@@ -95,3 +95,10 @@
 @media (max-height: 750px) {
   .workspace .profile-scroll-registry {max-height: 57vh;}
 }
+
+/* Proxy credentials: visible only on explicit click, never in page tooltips. */
+.workspace .profile-proxy-display{display:flex;flex-direction:column;align-items:flex-start;gap:3px;max-width:240px}
+.workspace .profile-proxy-reveal{padding:2px 4px;background:transparent;border:0;color:#b89aee;text-decoration:underline;text-underline-offset:2px;font-size:11px;cursor:pointer}
+.workspace .profile-proxy-reveal:hover{color:#e2ccff}
+.workspace .profile-proxy-reveal:disabled{opacity:.5;cursor:wait}
+.workspace .profile-proxy-secret{display:flex;flex-direction:column;gap:3px;max-width:230px;padding:6px 8px;border-radius:7px;border:1px solid #674a77;background:#261b35;color:#ffdfb7;font-size:11px;overflow-wrap:anywhere;user-select:text}
