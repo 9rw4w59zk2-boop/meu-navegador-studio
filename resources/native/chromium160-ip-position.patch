@@ -1,0 +1,40 @@
+--- a/content/browser/web_contents/web_contents_impl.cc
++++ b/content/browser/web_contents/web_contents_impl.cc
+@@ -21,6 +21,8 @@
+ #include "base/base_switches.h"
+ #include "base/check_op.h"
+ #include "base/command_line.h"
++#include "base/strings/string_number_conversions.h"
++#include "services/device/public/mojom/geoposition.mojom.h"
+ #include "base/containers/flat_set.h"
+ #include "base/debug/crash_logging.h"
+ #include "base/feature_list.h"
+@@ -6758,6 +6760,28 @@
+   if (!geolocation_context_) {
+     GetDeviceService().BindGeolocationContext(
+         geolocation_context_.BindNewPipeAndPassReceiver());
++    // Browser process only. Chromium still enforces origin and permission checks.
++    const auto* command = base::CommandLine::ForCurrentProcess();
++    if (command->HasSwitch("studio-ip-position")) {
++      auto fields = base::SplitString(command->GetSwitchValueASCII("studio-ip-position"),
++                                      ",", base::TRIM_WHITESPACE, base::SPLIT_WANT_ALL);
++      auto fix = device::mojom::Geoposition::New();
++      if (fields.size() == 3 && base::StringToDouble(fields[0], &fix->latitude) &&
++          base::StringToDouble(fields[1], &fix->longitude) &&
++          base::StringToDouble(fields[2], &fix->accuracy) &&
++          fix->latitude >= -90 && fix->latitude <= 90 &&
++          fix->longitude >= -180 && fix->longitude <= 180 &&
++          fix->accuracy > 0 && fix->accuracy <= 21000000) {
++        fix->timestamp = base::Time::Now();
++        fix->is_precise = false;
++        geolocation_context_->SetOverride(
++            device::mojom::GeopositionResult::NewPosition(std::move(fix)));
++      } else {
++        geolocation_context_->SetOverride(device::mojom::GeopositionResult::NewError(
++            device::mojom::GeopositionError::New(
++                device::mojom::GeopositionErrorCode::kPositionUnavailable, "", "")));
++      }
++    }
+   }
+   return geolocation_context_.get();
+ }

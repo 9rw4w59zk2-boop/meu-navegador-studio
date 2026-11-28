@@ -22,7 +22,7 @@ export async function isolatedStudio(executablePath,run){
   let application;
   const open=async()=>{
     if(fromSource&&!prepared){
-      const engineRoot=join(process.env.LOCALAPPDATA,'Meu Navegador Studio','managed-engines');
+      const engineRoot=process.env.STUDIO_QA_ENGINES || join(process.env.LOCALAPPDATA,'Meu Navegador Studio','managed-engines');
       const ids=JSON.parse(await readFile('resources/engine-packages/bundled.json','utf8'));
       const managed=join(isolatedData,'managed-engines');
       await mkdir(managed,{recursive:true});

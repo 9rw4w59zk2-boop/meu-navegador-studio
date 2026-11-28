@@ -10,7 +10,11 @@ export function regionalIdentity(base:IdentitySettings,region:OpcoesCriacaoMassa
   if(region.mode==='proxy'&&!proxied)throw Error('A região automática exige um proxy configurado.');
   if(region.mode==='manual'&&!language&&!zone)throw Error('Informe o idioma ou o fuso horário.');
   if(region.mode==='proxy'&&zone)throw Error('O fuso automático usa a saída do proxy.');
-  return validateIdentity({...base,mode:'manual',webRTC:base.mode==='manual'?base.webRTC:proxied?'proxyOnly':'inherit',
-    languages:language?[language]:[],referenceTimeZone:zone||null,
-    ...(region.mode==='proxy'?{ipRegion:{endpoint:'https://ipwho.is/',requireProxy:true,zone:true,location:false,proxyLocale:true}}:{})});
+  const previous = base.mode==='manual' ? base.ipRegion : undefined;
+  const ipRegion = region.mode==='proxy'
+    ? {endpoint:previous?.endpoint??'https://ipwho.is/',requireProxy:true,zone:true,location:previous?.location??false,proxyLocale:true}
+    : previous?.location ? {endpoint:previous.endpoint,zone:false,location:true,requireProxy:previous.requireProxy} : undefined;
+  return validateIdentity({...base,mode:'manual',ipRegion,
+    webRTC:base.mode==='manual'?base.webRTC:proxied?'proxyOnly':'inherit',
+    languages:language?[language]:[],referenceTimeZone:zone||null});
 }

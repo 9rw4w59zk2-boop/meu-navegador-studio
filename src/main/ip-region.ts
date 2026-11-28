@@ -1,23 +1,5 @@
 import {isIP} from 'node:net';
-import type {Page} from 'playwright-core';
 import type {IpRegionPolicy} from '../shared/identity';
-
-export async function readIpRegion(page:Page,policy:IpRegionPolicy,preferredLanguage?:string) {
-  const url=new URL(policy.endpoint);
-  await page.route('**/*',route=>{
-    const req=route.request();
-    return req.isNavigationRequest() && req.frame()===page.mainFrame() && !req.redirectedFrom() &&
-      req.url()===url.href ? route.continue() : route.abort();
-  });
-  const session=await page.context().newCDPSession(page);
-  await session.send('Emulation.setScriptExecutionDisabled',{value:true});
-  const response=await page.goto(url.href,{timeout:10000,waitUntil:'load'});
-  if(response && !response.ok())throw Error('Identidade regional: o serviço respondeu HTTP '+response.status()+' pela rota do perfil.');
-  if(!response || response.url()!==url.href ||
-     !/^application\/json\b/i.test(response.headers()['content-type']??''))
-    throw Error('O observador precisa responder JSON por HTTPS.');
-  return parseIpRegion(await response.text(),policy,preferredLanguage);
-}
 
 export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage?:string){
   if(raw.length>8192)throw Error('Resposta regional excessiva.');
@@ -29,12 +11,16 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
     if(typeof name!=='string' || !name || name.length>80 || /^[+-]/.test(name))throw Error('Fuso ausente.');
     zone=new Intl.DateTimeFormat('en',{timeZone:name}).resolvedOptions().timeZone;
   }
+  // ipwho.is supplies a city estimate without a measured uncertainty radius.
+  // Keep the unknown radius in the Inspector. For the Geolocation API, which
+  // requires metres, the maximum terrestrial surface distance is a safe bound.
   const {latitude,longitude,accuracy}=data;
   const validCoordinates=Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180;
-  const radius=Number.isFinite(accuracy)&&accuracy>0?accuracy:undefined;
-  const estimate=validCoordinates?{latitude,longitude,accuracy:radius??null}:undefined;
-  const position=policy.location&&validCoordinates&&radius?{latitude,longitude,accuracy:radius}:undefined;
-  if(policy.location&&!position)throw Error('Coordenadas ou precisão ausentes.');
+  if (accuracy != null && (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 21_000_000))
+    throw Error('Identidade regional: precisão inválida no observador.');
+  const estimate=validCoordinates?{latitude,longitude,accuracy:accuracy??null}:undefined;
+  const position=policy.location && estimate?{latitude,longitude,accuracy:accuracy??20_050_000}:undefined;
+  if(policy.location&&!position)throw Error('Identidade regional: coordenadas ausentes ou inválidas.');
   let locale:string|undefined;
   if(policy.proxyLocale){
     const country=data.country_code;

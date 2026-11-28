@@ -224,13 +224,16 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
         </fieldset>}
         <h3>Dispositivos de teste</h3>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
-          <label className="campo">Câmeras sintéticas
-            <select value={ajustes.cameras??''} onChange={e=>setAjustes(a=>({...a,cameras:e.target.value?Number(e.target.value):undefined,
-              ...(e.target.value?{}:{audioEntradas:undefined,audioSaidas:undefined})}))}>
-              <option value="">Dispositivos reais</option>{Array.from({length:10},(_,i)=><option key={i+1} value={i+1}>{i+1} câmera(s) de teste</option>)}
+          <label className="campo">Dispositivos de mídia
+            <select value={ajustes.cameras!==undefined || ajustes.audioEntradas!==undefined || ajustes.audioSaidas!==undefined?'synthetic':'real'}
+              onChange={e=>setAjustes(a=>e.target.value==='real'?{...a,cameras:undefined,audioEntradas:undefined,audioSaidas:undefined}:{...a,cameras:0})}>
+              <option value="real">Dispositivos reais</option><option value="synthetic">Dispositivos de teste</option>
             </select>
           </label>
-          {ajustes.cameras && <>
+          {(ajustes.cameras!==undefined || ajustes.audioEntradas!==undefined || ajustes.audioSaidas!==undefined) && <>
+            <label className="campo">Câmeras sintéticas<select value={ajustes.cameras??0} onChange={e=>setAjustes(a=>({...a,cameras:Number(e.target.value)}))}>
+              {Array.from({length:11},(_,i)=><option key={i}>{i}</option>)}
+            </select></label>
             <label className="campo">Entradas de áudio sintéticas<select value={ajustes.audioEntradas??3} onChange={e=>setAjustes(a=>({...a,audioEntradas:Number(e.target.value)}))}>
               {Array.from({length:11},(_,i)=><option key={i}>{i}</option>)}
             </select></label>

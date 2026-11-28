@@ -142,8 +142,7 @@ function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): Ident
   if (noise.includes('audio')) individualNoise.push('audio')
   if (ajustes.fontesExtras !== undefined && !Array.isArray(ajustes.fontesExtras)) throw Error('Lista de fontes inválida.')
   if (ajustes.fontesExtras?.length && ajustes.fontes !== 'on') throw Error('Ative fontes reduzidas para escolher famílias adicionais.')
-  if ((ajustes.audioEntradas !== undefined || ajustes.audioSaidas !== undefined) && !ajustes.cameras)
-    throw Error('Escolha as câmeras sintéticas antes de configurar entradas e saídas de áudio.')
+  const syntheticMedia = ajustes.cameras !== undefined || ajustes.audioEntradas !== undefined || ajustes.audioSaidas !== undefined
   const hardware = ajustes.cpu !== undefined || ajustes.memoria !== undefined
     ? {cpu:ajustes.cpu ?? (ajustes.hardware === 'on' ? 2 : null),memory:ajustes.memoria ?? (ajustes.hardware === 'on' ? 2 : null)}
     : ajustes.hardware === 'on' ? 'restricted' : undefined
@@ -152,7 +151,7 @@ function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): Ident
     ...(ajustes.janela !== undefined ? {display:{size:ajustes.janela,scale:null,screen:'monitor'}} : {}),
     ...(ajustes.fonteSans !== undefined ? {sansFamily:ajustes.fonteSans} : {}),
     ...(ajustes.fontesExtras?.length ? {extraFonts:ajustes.fontesExtras} : {}),
-    ...(ajustes.cameras !== undefined ? {virtualCameras:ajustes.cameras,virtualAudio:{inputs:ajustes.audioEntradas??3,outputs:ajustes.audioSaidas??3}} : {}),
+    ...(syntheticMedia ? {virtualCameras:ajustes.cameras ?? 0,virtualAudio:{inputs:ajustes.audioEntradas??3,outputs:ajustes.audioSaidas??3}} : {}),
 
     ...(ajustes.portasProtegidas ? {protectedPorts:ajustes.portasProtegidas} : {}),
     ...(ajustes.clientRects==='noise' ? {clientRectsNoise:true} : {}),
