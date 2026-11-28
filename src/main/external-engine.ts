@@ -11,7 +11,7 @@ import {primaryExecutable,legacyExecutable,bundledRelease} from './primary-engin
 import {createHash} from 'node:crypto';
 import {createReadStream} from 'node:fs';
 import {normalRegion,postRenewal} from './normal-region';
-import {applyScriptFonts,normalFont,normalLanguages,normalNetworkPreferences} from './normal-preferences';
+import {applyScriptFonts,normalFont,normalLanguages,normalNetworkPreferences,normalSessionRestore} from './normal-preferences';
 import {normalLayoutBinary} from './normal-runtime';
 import {checkNormalPolicies,ensureIdle,nativeProfilePath,normalBrowser,type NormalBrowser} from './normal-browser';
 import { resolveGraphicsPreset, type ResolvedGraphicsPreset } from '../shared/gpu-capabilities';
@@ -557,19 +557,24 @@ export class ExternalEngine {
       await normalLanguages(folder,!!lang);
       await normalFont(folder,manual?.sansFamily);
       await applyScriptFonts(folder,!!manual?.scriptFonts);
+      await normalSessionRestore(folder);
       if(manual?.titleFromProfile)args.push('--window-name='+profile.name);
       const restore=manual?.launchFlags?.includes('--restore-last-session');
       const marker=join(folder,'privacy160-normal-tabs');
       let urls=[profile.home||'about:blank',...(manual?.startupPages??[])];
-      if(restore){
-        const sets=await Promise.all(['Sessions','Sessions_Encrypted'].map(name=>
-          readdir(join(folder,'Default',name)).catch((err:NodeJS.ErrnoException)=>{
-            if(err.code!=='ENOENT')throw err;return [];
-          })));
-        const sessions=sets.flat();
-        const saved=existsSync(marker)?[]:await this.restoredTabs(id);
-        if(saved.length)urls=saved;
-        else if(sessions.some(name=>/^Session_\d+$/.test(name))){args.push('--restore-last-session');urls=[];}
+      // Session restoration is now automatic for every Normal profile, not an
+      // advanced-only setting. No CDP or renderer script is involved.
+      const sets=await Promise.all(['Sessions','Sessions_Encrypted'].map(name=>
+        readdir(join(folder,'Default',name)).catch((err:NodeJS.ErrnoException)=>{
+          if(err.code!=='ENOENT')throw err;return [];
+        })));
+      const sessions=sets.flat();
+      const nativeSessions=sessions.some(name=>/^(?:Session_|Tabs_)\d+$/.test(name));
+      const saved=restore && !existsSync(marker)?await this.restoredTabs(id):[];
+      if(saved.length)urls=saved;
+      else if(nativeSessions){
+        args.push('--restore-last-session');
+        urls=[];
       }
       if(entry.lock?.lost)throw Error('Bloqueio compartilhado: conexão interrompida.');
       // Chrome restores native sessions before loading command-line URLs. Check the
