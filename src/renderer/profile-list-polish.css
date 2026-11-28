@@ -102,3 +102,13 @@
 .workspace .profile-proxy-reveal:hover{color:#e2ccff}
 .workspace .profile-proxy-reveal:disabled{opacity:.5;cursor:wait}
 .workspace .profile-proxy-secret{display:flex;flex-direction:column;gap:3px;max-width:230px;padding:6px 8px;border-radius:7px;border:1px solid #674a77;background:#261b35;color:#ffdfb7;font-size:11px;overflow-wrap:anywhere;user-select:text}
+
+/* Status based on actual proxy tests, never inferred from configuration alone. */
+.workspace .profile-proxy-status-line{display:flex;align-items:center;min-height:21px}
+.workspace .profile-proxy-health{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border:1px solid transparent;border-radius:8px;background:transparent;font:600 11px/1.4 "Segoe UI",sans-serif;cursor:pointer}
+.workspace .profile-proxy-health span:first-child{font-size:13px;line-height:1}
+.workspace .profile-proxy-health.ok{color:#7be3a9;border-color:#28573e;background:#173326}
+.workspace .profile-proxy-health.failed{color:#ff939b;border-color:#68363e;background:#3a222a}
+.workspace .profile-proxy-health.untested{color:#b5b1c0;border-color:#4b4354;background:#24202e}
+.workspace .profile-proxy-health:hover:not(:disabled){filter:brightness(1.2)}
+.workspace .profile-proxy-health:disabled{opacity:.55;cursor:wait}
