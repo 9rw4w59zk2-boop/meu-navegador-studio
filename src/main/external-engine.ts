@@ -344,7 +344,7 @@ export class ExternalEngine {
       }catch(error){child.kill();throw error;}
     };
     const control=process.platform==='win32' && this.store.workspace==='advanced' && process.env.STUDIO_CDP_RECOVERY!=='1'
-      ? await startIndividualControl(spawnNavigation,connect) : await automatic();
+      ? await startIndividualControl(spawnNavigation,connect,{declareAutomation:process.env.STUDIO_CDP_QA_OMIT_AUTOMATION!=='1'}) : await automatic();
     const {child,browser}=control;
     const launchArgs=[...baseArgs,...control.args];
     const policyNames=new Set(['--gp-private-hardware','--gp-utc','--disable-webgl2',
