@@ -18,8 +18,8 @@ test('Native WebGL receives the selected Dolphin reference verbatim',()=>{
   assert.deepEqual(x.webglLabels,{vendor:'WebKit',renderer:'WebKit WebGL',
     unmaskedVendor:original.unmaskedVendor,unmaskedRenderer:original.unmaskedRenderer});
   assert.equal(x.maskWebgl,true);assert.equal(x.nativeWebglInfo,undefined);
-  // Declared WebGL must not leave WebGPU on Real (host adapter.info).
-  assert.equal(x.graphics,'reduced');assert.deepEqual(x.hardware,{cpu:8,memory:8});
+  // Catalog metadata must not silently override a Real WebGPU preference.
+  assert.equal(x.graphics,undefined);assert.deepEqual(x.hardware,{cpu:8,memory:8});
   assert.deepEqual(x.noise,['audio']);assert.deepEqual(original,copy);
 });
 test('missing graphics and automatic mode fail closed',()=>{
