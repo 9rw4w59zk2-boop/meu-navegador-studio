@@ -59,6 +59,7 @@ export interface ProfilesAPI {
   getIdentity(id: string): Promise<IdentitySettings>;
   setIdentity(id: string, settings: IdentitySettings): Promise<void>;
   inspect(id: string): Promise<void>;
+  revealProxyCredentials(id:string):Promise<{username:string;password:string}|null>;
   setProxy(id: string, proxy: ProxyEndpoint | null, credentials: ProxyAuth): Promise<boolean>;
   setSharedLock(id:string,enabled:boolean):Promise<void>;
   rotationOrigin(id:string):Promise<string|null>;
