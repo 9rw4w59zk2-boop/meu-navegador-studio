@@ -95,6 +95,7 @@ const desktop: Desktop = {
   checkFingerprintCatalog:(engine,workspace='normal')=>ipcRenderer.invoke('catalog:measure',engine,workspace),
   exportFingerprintReport:workspace=>ipcRenderer.invoke('catalog:export-test',workspace),
   exportIdentityComparison:()=>ipcRenderer.invoke('identity:compare-export'),
+  importIncognitonCsv:()=>ipcRenderer.invoke('normal:import-incogniton-csv'),
   profiles: profileAPI('profiles'),
   privacyPresetSources: {
     list: async () => {
