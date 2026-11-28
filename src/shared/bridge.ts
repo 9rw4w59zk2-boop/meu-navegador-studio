@@ -18,6 +18,7 @@ export type OpenResult = { ok: true } | { ok: false; message: string };
 export interface Desktop {
   checkFingerprintCatalog(engine:string,workspace?:'normal'|'advanced'):Promise<import('./fingerprint-pool').PoolResult>;
   exportFingerprintReport(workspace:'normal'|'advanced'):Promise<boolean>;
+  exportIdentityComparison():Promise<boolean>;
   studio: import('./studio').StudioAPI;
   workspace: import('./workspace').WorkspaceAPI;
   advanced: import('./workspace').AdvancedAPI;
