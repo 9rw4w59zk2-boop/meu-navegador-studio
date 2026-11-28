@@ -1,4 +1,8 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
+// Public SPKI identity only (no private key). Stable extension ID across
+// profile paths, machine names and Windows drive changes.
+const studioPublicKey='MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA100S0s+VckleScctQMNwawZUaHHUMMm872I8UXuXWGu7kbm+L9ckWIe5b0Eocf0+eG2Y4ZihZh3mOrynmSjLwz/FfLhSI2F+nuHqRNe2Qtbbe1xO8BbCewgBB8aWU+h12aBlW9Yn9XJ5ZtuyY6+Dm5LWaTDIgTLxGXTh3AOUgh2VcsrHrEOJWAGZgeAZcEBxaDtNPtx2Ls1ztmozrSMqyDKwrAWXQezoKFZWzxQf3800d+ybWkcQgpavccsfI/UZ523o0uNOeBOxRHw5z2FzM7K53A+Eu49poQJEd4S171NoNaNGPo6W+LyLHjIE7gj9T1iXnZbyGG7nNIjMA1b3/wIDAQAB';
+const studioBadgeId='aebccjlpghoceiennnmanjgffloldncp';
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { installRtcRelay } from '../shared/rtc-relay-runtime';
@@ -10,10 +14,9 @@ import { randomBytes } from 'node:crypto';
 /** Pin only Studio's action in this Chromium user-data directory. Never
  * edit the OS registry, enterprise policies, or other Chrome profiles. */
 async function pinStudioBadge(folder:string,extensionPath:string){
-  const physical=process.platform==='win32'?await realpath(extensionPath):extensionPath;
-  const normalized=process.platform==='win32'?physical.replace(/^[a-z]:/,m=>m.toUpperCase()):physical;
-  const digest=createHash('sha256').update(normalized,'utf8').digest('hex').slice(0,32);
-  const id=Array.from(digest).map(c=>String.fromCharCode(97+parseInt(c,16))).join('');
+  // Manifest "key" determines this ID. Never guess from a Windows path.
+  const id=studioBadgeId;
+  void extensionPath;
   const dir=join(folder,'Default');
   await mkdir(dir,{recursive:true});
   const prefsPath=join(dir,'Preferences');
@@ -78,7 +81,8 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
     ? 'r.js' : 'client-rects.js';
   const manifest = {
     manifest_version: 3, name: 'Meu Navegador Studio — Identificação', version: '1.0.0',
-    description: 'Redução de precisão de geometria; preserva o layout.',
+    key:studioPublicKey,
+    description: 'Identifica o perfil no Chromium e preserva as opções locais de privacidade.',
     content_scripts: [{matches:['http://*/*','https://*/*'],all_frames:true,match_about_blank:true,
       run_at:'document_start',world:'MAIN',js:[file]}],
     ...(profileName?{
