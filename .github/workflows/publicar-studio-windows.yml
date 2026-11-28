@@ -28,7 +28,10 @@ jobs:
           node-version: '22'
           cache: npm
       - name: Dependencias
-        run: npm ci --no-audit --no-fund
+        shell: pwsh
+        run: |
+          npm ci --no-audit --no-fund *>&1 | Tee-Object -FilePath npm-ci.log
+          if ($LASTEXITCODE -ne 0) { throw 'Falha no npm ci. Veja npm-ci.log no artefato de diagnostico.' }
       - name: Verificar compilador Electron
         shell: pwsh
         run: |
@@ -46,9 +49,26 @@ jobs:
           "STUDIO_VERSION=$version" >> $env:GITHUB_ENV
           "STUDIO_TAG=v$version" >> $env:GITHUB_ENV
       - name: TypeScript e build
-        run: npm run build
+        shell: pwsh
+        run: |
+          npm run build *>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) { throw 'Falha na compilacao. Veja build.log no artefato de diagnostico.' }
       - name: Testes de regressao
-        run: npm run test:modules
+        shell: pwsh
+        run: |
+          npm run test:modules *>&1 | Tee-Object -FilePath tests.log
+          if ($LASTEXITCODE -ne 0) { throw 'Teste(s) reprovados. Veja tests.log no artefato de diagnostico.' }
+      - name: Salvar logs de diagnostico mesmo quando falhar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Diagnostico-Studio-Windows-${{ github.run_number }}
+          path: |
+            npm-ci.log
+            build.log
+            tests.log
+          retention-days: 30
+          if-no-files-found: warn
       - name: Validar que o pacote NAO modifica motor ou catalogo externo
         shell: pwsh
         run: |
