@@ -34,7 +34,7 @@ test('CSV aceita proxy por linha e fingerprint individual, com IDs estáveis',()
  'profile_name,Proxy_proxy_url,Proxy_proxy_username,Proxy_proxy_password,studio_fingerprint_id',
  'Conta A,socks5://proxy.exemplo:1080,alice,secret,dolphin-0123',
  'Conta B,http://proxy2.exemplo:8000,,,auto'
- ].join('\\n');
+ ].join('\n');
  const result=parseIncognitonCsv(csv);
  assert.equal(result.rows[0].proxyUrl,'socks5://proxy.exemplo:1080');
  assert.equal(result.rows[0].proxyUsername,'alice');
@@ -44,8 +44,8 @@ test('CSV aceita proxy por linha e fingerprint individual, com IDs estáveis',()
  assert.ok(!result.ignoredColumns.includes('studio_fingerprint_id'));
 });
 test('CSV rejeita credenciais incompletas ou fingerprint ID inválido',()=>{
- assert.throws(()=>parseIncognitonCsv('profile_name,Proxy_proxy_url,Proxy_proxy_username\\nA,proxy:8080,alice'),/usuário e senha/);
- assert.throws(()=>parseIncognitonCsv('profile_name,studio_fingerprint_id\\nA,arbitrario'),/studio_fingerprint_id/);
+ assert.throws(()=>parseIncognitonCsv('profile_name,Proxy_proxy_url,Proxy_proxy_username\nA,proxy:8080,alice'),/usuário e senha/);
+ assert.throws(()=>parseIncognitonCsv('profile_name,studio_fingerprint_id\nA,arbitrario'),/studio_fingerprint_id/);
 });
 
 test('separador ponto e vírgula aceita vírgulas nas notas e aspas',()=>{
