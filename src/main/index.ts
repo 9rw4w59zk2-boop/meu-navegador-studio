@@ -68,7 +68,11 @@ async function start() {
   };
   const changed=notifyProfiles('profiles:changed');
   const advancedChanged=notifyProfiles('advanced-profiles:changed');
-  ipcMain.handle('catalog:measure',(event,key:unknown)=>{trustedWindow(event);return checkCatalog(key);});
+  ipcMain.handle('catalog:measure',(event,key:unknown,workspace:unknown='normal')=>{
+    trustedWindow(event);
+    if(workspace!=='normal'&&workspace!=='advanced')throw Error('Modo inválido.');
+    return checkCatalog(key,workspace);
+  });
   const base=ensureWorkspace(app.getPath('userData'),'normal');
   const advancedRoot=workspaceRoot(base,'advanced');
   const workspacePreference=new WorkspacePreference(base);
@@ -86,6 +90,72 @@ async function start() {
     advancedStore=new ProfileStore(join(advancedRoot,'perfis.sqlite'),'advanced');
     advancedProfiles=new ProfileManager(advancedStore,advancedChanged);
   }catch{log('advanced-catalog-unavailable');advancedStore?.close();advancedStore=undefined;}
+  ipcMain.handle('catalog:export-test',async(event,workspace:unknown)=>{
+    const parent=trustedWindow(event);
+    if(workspace!=='normal'&&workspace!=='advanced')throw Error('Modo do relatório inválido.');
+    const target=workspace==='normal'?store:advancedStore;
+    if(!target)throw Error('Catálogo do Avançado indisponível.');
+    const manager=workspace==='advanced'?advancedProfiles:undefined;
+    const profiles=target.list().filter(p=>!!p.catalogReference);
+    const records=await Promise.all(profiles.map(async p=>{
+      const requested=target.identity(p.id).requested;
+      let observed:unknown=null,observationStatus='perfil não medido';
+      if(manager && p.open){
+        try{
+          const context=manager.automationContext(p.id);
+          const page=context.pages().find(x=>!x.isClosed() && x.url().startsWith('https://pixelscan.net/'))||
+            context.pages().find(x=>!x.isClosed() && x.url().startsWith('https://'))||
+            context.pages().find(x=>!x.isClosed());
+          if(page){
+            observed=await page.evaluate(async()=>{
+              const read=(mode:'webgl'|'webgl2')=>{
+                const gl=document.createElement('canvas').getContext(mode);
+                if(!gl)return null;
+                const ext=gl.getExtension('WEBGL_debug_renderer_info');
+                const result={extension:!!ext,vendor:gl.getParameter(gl.VENDOR),
+                  renderer:gl.getParameter(gl.RENDERER),
+                  unmaskedVendor:ext?gl.getParameter(ext.UNMASKED_VENDOR_WEBGL):null,
+                  unmaskedRenderer:ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):null,
+                  maxTextureSize:gl.getParameter(gl.MAX_TEXTURE_SIZE)};
+                gl.getExtension('WEBGL_lose_context')?.loseContext();
+                return result;
+              };
+              let gpu:unknown=null;
+              try{
+                const adapter=await navigator.gpu?.requestAdapter();
+                if(adapter)gpu={vendor:adapter.info.vendor,architecture:adapter.info.architecture,
+                  maxTextureDimension2D:adapter.limits.maxTextureDimension2D};
+              }catch{}
+              return {cpu:navigator.hardwareConcurrency,ram:(navigator as Navigator&{deviceMemory?:number}).deviceMemory??null,
+                screen:{width:screen.width,height:screen.height},language:navigator.language,
+                timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,userAgent:navigator.userAgent,
+                webdriver:navigator.webdriver,webgl:read('webgl'),webgl2:read('webgl2'),webgpu:gpu};
+            },{timeout:12000});
+            observationStatus='medido por script local na página do perfil';
+          }
+        }catch{observationStatus='leitura indisponível no perfil aberto';}
+      }
+      return {name:p.name,fingerprint:p.catalogReference,requested:{
+        hardware:requested.mode==='manual'?requested.hardware:null,
+        display:requested.mode==='manual'?requested.display:null,
+        languages:requested.mode==='manual'?requested.languages:[],
+        timeZone:requested.mode==='manual'?requested.referenceTimeZone:null,
+        webglLabels:requested.webglLabels??null,
+        graphics:requested.mode==='manual'?requested.graphics:null
+      },observed,observationStatus};
+    }));
+    const decision=await dialog.showSaveDialog(parent,{
+      title:'Exportar teste de fingerprints',defaultPath:'Studio-fingerprints-'+workspace+'-'+Date.now()+'.json',
+      filters:[{name:'JSON',extensions:['json']}]});
+    if(decision.canceled||!decision.filePath)return false;
+    if(!decision.filePath.toLowerCase().endsWith('.json'))throw Error('Use arquivo JSON.');
+    await writeFile(decision.filePath,JSON.stringify({
+      schema:'studio-fingerprint-trial-v1',workspace,measuredAt:new Date().toISOString(),
+      note:'Esta exportação não mede nem certifica a avaliação externa do Pixelscan/IPhey.',
+      profiles:records
+    },null,2)+'\n',{flag:'wx',mode:0o600});
+    return true;
+  });
   const compatibilityEngines=new Map(compatibilityCatalog.map(release=>[release.id,new CompatibilityEngine(base,store,release,base,changed)]));
   const advancedCompatibilityEngines=new Map(advancedStore?compatibilityCatalog.map(release=>[release.id,new CompatibilityEngine(advancedRoot,advancedStore!,release,base,advancedChanged)] as const):[]);
   const allCompatibilityEngines=[...compatibilityEngines.values(),...advancedCompatibilityEngines.values()];

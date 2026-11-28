@@ -515,7 +515,7 @@ async function criarLote(o: OpcoesCriacaoMassa): Promise<ProgressoCriacao> {
       continue
     }
     try {
-      const id = await nativeProfiles.criarPerfil(nome, { sistema: sistemas[i], etiqueta: o.etiqueta, proxy, region:o.region,catalog:o.catalog?{mode:'manual',id:reservations.shift()!.id}:undefined, privacidade: o.privacidade, ajustesPrivacidade: o.ajustesPrivacidade })
+      const id = await nativeProfiles.criarPerfil(nome, { sistema: sistemas[i], etiqueta: o.etiqueta, proxy, region:o.region,catalog:o.catalog?{mode:'manual',id:reservations.shift()!.id,...(o.catalog.source==='expanded'?{source:'expanded' as const}:{})}:undefined, privacidade: o.privacidade, ajustesPrivacidade: o.ajustesPrivacidade })
       prog.criados = (prog.criados ?? 0) + 1
       if (o.modoProxy === 'lista' && proxy) marcarUsado(proxy)
       logOk('Criação', `${nome} criado (${sistemas[i]}${proxy ? `, proxy ${proxy.tipo}` : ', sem proxy'}).`)
@@ -615,7 +615,7 @@ async function adicionarNovos(n: number) {
     logInfo('Adicionar', `Criando ${nome} (${i + 1} de ${n}) ${proxy ? `com o proxy ${proxy.tipo}` : 'com o seu IP'}.`)
     motor.avisar(`Criando ${nome} (${i + 1} de ${n}) ${proxy ? `com o proxy ${proxy.tipo}` : 'com o seu IP (sem proxy)'}…`)
     try {
-      const id = await nativeProfiles.criarPerfil(nome, { sistema: sistemas[i], etiqueta: m.etiqueta, proxy, region:m.region,catalog:m.catalog?{mode:'manual',id:reservations[i].id}:undefined, privacidade: m.privacidade, ajustesPrivacidade: m.ajustesPrivacidade })
+      const id = await nativeProfiles.criarPerfil(nome, { sistema: sistemas[i], etiqueta: m.etiqueta, proxy, region:m.region,catalog:m.catalog?{mode:'manual',id:reservations[i].id,...(m.catalog.source==='expanded'?{source:'expanded' as const}:{})}:undefined, privacidade: m.privacidade, ajustesPrivacidade: m.ajustesPrivacidade })
       if (m.site) store.setSite(id, m.site)
       if (m.site2?.trim()) store.setSite2(id, m.site2.trim())
       const novo = {
