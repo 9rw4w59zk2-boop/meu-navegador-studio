@@ -25,9 +25,29 @@ test('importa CSV Incogniton com campos oficiais, UTF-8 e WebRTC',()=>{
  assert.equal(data.rows[0].identity.referenceTimeZone,'America/Sao_Paulo');
  assert.equal(data.rows[0].identity.webRTC,'altered');
  assert.equal(data.rows[1].identity.webRTC,'blocked');
- assert.ok(data.ignoredColumns.includes('proxy_proxy_url'));
+ assert.equal(data.rows[0].proxyUrl,'proxy.exemplo:1234');
+ assert.ok(!data.ignoredColumns.includes('proxy_proxy_url'));
  assert.equal(data.rows[0].home,'');
 });
+test('CSV aceita proxy por linha e fingerprint individual, com IDs estáveis',()=>{
+ const csv=[
+ 'profile_name,Proxy_proxy_url,Proxy_proxy_username,Proxy_proxy_password,studio_fingerprint_id',
+ 'Conta A,socks5://proxy.exemplo:1080,alice,secret,dolphin-0123',
+ 'Conta B,http://proxy2.exemplo:8000,,,auto'
+ ].join('\\n');
+ const result=parseIncognitonCsv(csv);
+ assert.equal(result.rows[0].proxyUrl,'socks5://proxy.exemplo:1080');
+ assert.equal(result.rows[0].proxyUsername,'alice');
+ assert.equal(result.rows[0].proxyPassword,'secret');
+ assert.equal(result.rows[0].fingerprintId,'dolphin-0123');
+ assert.equal(result.rows[1].fingerprintId,'auto');
+ assert.ok(!result.ignoredColumns.includes('studio_fingerprint_id'));
+});
+test('CSV rejeita credenciais incompletas ou fingerprint ID inválido',()=>{
+ assert.throws(()=>parseIncognitonCsv('profile_name,Proxy_proxy_url,Proxy_proxy_username\\nA,proxy:8080,alice'),/usuário e senha/);
+ assert.throws(()=>parseIncognitonCsv('profile_name,studio_fingerprint_id\\nA,arbitrario'),/studio_fingerprint_id/);
+});
+
 test('separador ponto e vírgula aceita vírgulas nas notas e aspas',()=>{
  const csv='profile_name;profile_notes;WebRTC_behavior\n'+
  '"Empresa, B";"nota; com ""texto""";real\n';
