@@ -9,7 +9,7 @@ const m={exports:{}};
 new Function('module','exports','require',out.outputFiles[0].text)(m,m.exports,createRequire(import.meta.url));
 const {applyNormalCatalogGraphics}=m.exports;
 const base={version:1,mode:'manual',languages:['pt-BR'],referenceTimeZone:null,webRTC:'altered',
-  hardware:{cpu:8,memory:8},noise:['audio'],graphics:'compatible',nativeWebglInfo:true};
+  hardware:{cpu:8,memory:8},noise:['audio'],nativeWebglInfo:true};
 test('Native WebGL receives the selected Dolphin reference verbatim',()=>{
   const original={vendor:'Google Inc. (AMD)',renderer:'ANGLE (AMD, Radeon)',
     unmaskedVendor:'Google Inc. (AMD)',unmaskedRenderer:'ANGLE (AMD, Radeon)'};
