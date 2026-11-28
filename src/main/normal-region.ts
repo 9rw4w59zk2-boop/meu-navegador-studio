@@ -16,8 +16,14 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
   try{
     const raw=await withRoute(url,endpoint,credentials,dns,(agent,ca,signal)=>new Promise<string>((resolve,reject)=>{
       const req=https.get(url,{agent,ca,signal,headers:{Accept:'application/json'}},response=>{
-        if(response.statusCode!==200 || !/^application\/json\b/i.test(response.headers['content-type']??'')){
-          reject(Error('Identidade regional: o observador não devolveu JSON com HTTP 200.'));response.destroy();return;
+        if(response.statusCode===429){
+          reject(Error('Identidade regional: limite HTTP 429 atingido pelo serviço regional.'));response.destroy();return;
+        }
+        if(response.statusCode!==200){
+          reject(Error('Identidade regional: serviço regional devolveu HTTP '+response.statusCode+'.'));response.destroy();return;
+        }
+        if(!/^application\/json\b/i.test(response.headers['content-type']??'')){
+          reject(Error('Identidade regional: o observador não devolveu JSON.'));response.destroy();return;
         }
         const chunks:Buffer[]=[];let length=0;
         response.on('error',reject);
