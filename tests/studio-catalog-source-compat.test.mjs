@@ -23,3 +23,21 @@ test('catálogo instalado aceita seleção automática sem source expanded',()=>
 test('referências inexistentes continuam bloqueadas',()=>{
  assert.throws(()=>selectEntries(pool,{mode:'manual',id:'desconhecido'},1),/compatível/);
 });
+
+test('lote de 20 referências distintas do catálogo verificado respeita limite geral de 100',()=>{
+ const many={manualOnly:true,supportsIndividualHardware:false,eligible:Array.from({length:30},(_,i)=>({
+  id:'dolphin-'+String(i+1).padStart(4,'0'),
+  configuration:'configuration-'+i
+ }))};
+ const ids=selectEntries(many,{mode:'auto'},20);
+ assert.equal(ids.length,20);
+ assert.equal(new Set(ids).size,20);
+ assert.throws(()=>selectEntries(many,{mode:'auto'},101),/Quantidade/);
+});
+test('não cria lote quando faltam combinações realmente distintas',()=>{
+ const duplicates={manualOnly:true,supportsIndividualHardware:false,eligible:[
+  {id:'dolphin-0001',configuration:'same'},
+  {id:'dolphin-0002',configuration:'same'}
+ ]};
+ assert.throws(()=>selectEntries(duplicates,{mode:'auto'},2),/insuficientes/);
+});
