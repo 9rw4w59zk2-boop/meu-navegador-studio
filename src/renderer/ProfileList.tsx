@@ -351,7 +351,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
             try{
               const result=await window.desktop.importIncognitonCsv();
               if(result){
-                 setNotice('Incogniton: '+result.created+' criados, '+result.skipped+' nomes existentes preservados e '+result.failed+' falhas. Proxies e fingerprints indicados no CSV foram associados aos novos perfis.');
+                 setNotice('Incogniton: '+result.created+' criados, '+result.updated+' existentes atualizados, '+result.skipped+' ignorados e '+result.failed+' falhas. Proxies e fingerprints informados no CSV foram associados aos perfis selecionados.');
                  if(result.failed)setError(result.errors.join(' | '));
                }
             }catch(err){setError(message(err));}
