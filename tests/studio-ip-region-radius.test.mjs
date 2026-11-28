@@ -1,11 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {createRequire} from 'node:module';
 
 const result=await build({entryPoints:['src/main/ip-region.ts'],bundle:true,
   platform:'node',format:'cjs',write:false});
 const mod={exports:{}};
-new Function('module','exports',result.outputFiles[0].text)(mod,mod.exports);
+new Function('module','exports','require',result.outputFiles[0].text)(mod,mod.exports,createRequire(import.meta.url));
 const {parseIpRegion}=mod.exports;
 const policy={endpoint:'https://observer.test/',zone:true,location:true,proxyLocale:true};
 
