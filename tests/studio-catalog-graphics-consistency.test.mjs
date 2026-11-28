@@ -15,7 +15,7 @@ const {verifyWebGpuPolicy}=await load('src/main/advanced-webgpu-policy.ts');
 const graphics={vendor:'Google Inc. (AMD)',renderer:'ANGLE (AMD, Radeon RX 550)',
   unmaskedVendor:'Google Inc. (AMD)',unmaskedRenderer:'ANGLE (AMD, Radeon RX 550 Direct3D11)'};
 
-test('catálogo com rótulos WebGL força WebGPU reduced e diagnóstico coerente',()=>{
+test('catálogo preserva WebGPU reduzido escolhido e diagnóstico coerente',()=>{
   const identity=applyNormalCatalogGraphics({
     version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
     noise:['canvas','audio','webglExport'],individualNoise:['canvas','audio'],graphics:'reduced',
@@ -27,7 +27,7 @@ test('catálogo com rótulos WebGL força WebGPU reduced e diagnóstico coerente
   assert.match(d.diagnosis,/Reduzido/);
 });
 
-test('política Real + rótulos declarados é marcada contraditória (sem reescrever fingerprint)',()=>{
+test('política Real com rótulos declarados gera aviso sem alterar escolha',()=>{
   const d=diagnoseCatalogGraphicsConsistency({
     version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
     maskWebgl:true,webglLabels:{
@@ -42,7 +42,7 @@ test('política Real + rótulos declarados é marcada contraditória (sem reescr
 
 test('verifyWebGpuPolicy não inventa adaptadores; só compara política × leitura',()=>{
   const reduced=applyNormalCatalogGraphics({
-    version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
+    version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',graphics:'reduced',
   },graphics);
   assert.deepEqual(verifyWebGpuPolicy(reduced,{available:true,info:{vendor:'',architecture:'',device:'',description:''}}),[]);
   assert.match(
@@ -53,4 +53,28 @@ test('verifyWebGpuPolicy não inventa adaptadores; só compara política × leit
     verifyWebGpuPolicy({...reduced,graphics:undefined,restrictions:['webgpu']},{available:true,info:{vendor:'x',architecture:'',device:'',description:''}})[0],
     /apesar do bloqueio/
   );
+});
+
+test('catálogo preserva escolha WebGPU Real (sem reduzir) e mantém WebGL',()=>{
+ const input={version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
+   noise:['canvas','audio']};
+ const before=structuredClone(input);
+ const applied=applyNormalCatalogGraphics(input,graphics);
+ assert.equal(applied.graphics,undefined);
+ assert.equal(applied.webglLabels.unmaskedVendor,graphics.unmaskedVendor);
+ assert.deepEqual(input,before);
+ const diagnostic=diagnoseCatalogGraphicsConsistency(applied);
+ assert.equal(diagnostic.webgpuPolicy,'real');
+ assert.match(diagnostic.diagnosis,/não altera a opção escolhida/);
+});
+test('WebGPU bloqueado prevalece e não vira Reduzido',()=>{
+ const applied=applyNormalCatalogGraphics({version:1,mode:'manual',languages:[],
+   referenceTimeZone:null,webRTC:'inherit',restrictions:['webgpu']},graphics);
+ assert.equal(applied.graphics,undefined);
+ assert.deepEqual(applied.restrictions,['webgpu']);
+ assert.equal(diagnoseCatalogGraphicsConsistency(applied).webgpuPolicy,'blocked');
+});
+test('configuração gráfica compatible incompatível não é alterada silenciosamente',()=>{
+ assert.throws(()=>applyNormalCatalogGraphics({version:1,mode:'manual',languages:[],
+   referenceTimeZone:null,webRTC:'inherit',graphics:'compatible'},graphics),/Ajuste a política/);
 });
