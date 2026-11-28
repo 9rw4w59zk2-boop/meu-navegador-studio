@@ -24,7 +24,6 @@ import {assertRouteCompatible,genericGraphicsLabels,labelKeys,fontMask} from '..
 import {nativeRtcPolicy} from '../shared/identity';
 import type {CookieFormat,ExtensionChange} from '../shared/profiles';
 import {cookieArchive,editableCookies,changeCookie,removeCookie} from './cookie-archive';
-import {readIpRegion} from './ip-region';
 import {randomUUID} from 'node:crypto';
 import {applyDns,applyProfilePreference,readCookieControls} from './native-preferences';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -59,7 +58,7 @@ async function verifyBundledRuntime(binary:string){
   if(process.platform!=='win32')return;
   if(binary===legacyExecutable)return;
   if(!bundledRelease || binary!==join(app.getPath('userData'),'managed-engines',bundledRelease.id,bundledRelease.executable))throw Error('Versão: executável não reconhecido.');
-  const names=['chrome.exe','blink_core.dll','blink_modules.dll','normal-layout-region.json'];
+  const names=['chrome.exe','blink_core.dll','blink_modules.dll','content.dll','normal-layout-region.json'];
   const files=names.map(name=>join(dirname(binary),name));
   const stamps=await Promise.all(files.map(file=>stat(file,{bigint:true})));
   const key=files.join('/')+stamps.map(s=>[s.ino,s.size,s.mtimeNs].join(':')).join('/');
@@ -253,7 +252,7 @@ export class ExternalEngine {
     for (const key of profileSettings?.fineNoise ?? []) features.push(fineFeatures[key]);
     if (profileSettings?.canvasStep) features.push('Privacy160FineCanvas:step/'+profileSettings.canvasStep);
     if (profileSettings?.audioBits) features.push('Privacy160FineAudio:bits/'+profileSettings.audioBits);
-    if (manual?.virtualCameras) apiArgs.push('--use-fake-device-for-media-stream=device-count='+manual.virtualCameras);
+    if (manual?.virtualCameras !== undefined) apiArgs.push('--use-fake-device-for-media-stream=device-count='+manual.virtualCameras);
     if (manual?.virtualAudio) {
       apiArgs.push('--privacy160-test-audio-inputs='+manual.virtualAudio.inputs,
                    '--privacy160-test-audio-outputs='+manual.virtualAudio.outputs);
@@ -434,25 +433,18 @@ export class ExternalEngine {
     this.changed();
     return entry.ready;
   }
-  private async regionFromRoute(id:string,identity:Extract<IdentitySettings,{mode:'manual'}>,bridge?:ProfileBridge) {
-    const folder=await mkdtemp(join(tmpdir(),'meu-navegador-regiao-'));
-    let context:BrowserContext|undefined;
-    try {
-      context=await this.launch(folder,[...this.route(id,undefined,bridge),'--headless=new'],identity,'utility');
-      await bridge?.attach(context);
-      const page=context.pages()[0]??await context.newPage();
-      await this.verify(page,folder);
-      await applyDns(page,folder,identity.dns);
-      const policy=identity.ipRegion!;
-      return await readIpRegion(page,{...policy,zone:policy.zone || (!!policy.proxyLocale && !identity.referenceTimeZone)},identity.languages[0]);
-    } catch (error) {
-      if(bridge?.error)throw Error(bridge.error);
-      if(error instanceof Error && error.message.startsWith('Identidade regional:'))throw error;
-      throw Error('Identidade regional: o observador HTTPS da rota não confirmou os campos solicitados.');
-    }
-    finally {
-      try{await context?.close();}finally{await rm(folder,{recursive:true,force:true,maxRetries:4});}
-    }
+  private nativePosition(fix:undefined|{latitude:number; longitude:number; accuracy:number}) {
+    if(process.platform!=='win32' || this.executable===legacyExecutable ||
+       !bundledRelease?.ipPosition)
+      throw Error('Localização por IP na abertura normal exige o motor com suporte regional.');
+    return '--studio-ip-position='+(fix?[fix.latitude,fix.longitude,fix.accuracy].join(','):'unavailable');
+  }
+  private async regionFromRoute(id:string,identity:Extract<IdentitySettings,{mode:'manual'}>) {
+    const policy=identity.ipRegion!;
+    const proxy=this.store.readProxy(id);
+    return normalRegion({...policy,zone:!identity.referenceTimeZone && (policy.zone || !!policy.proxyLocale)},
+      identity.languages[0],proxy?endpointOf(proxy.endpoint):undefined,
+      proxy?.secret?await unseal(proxy.secret):undefined,identity.dns);
   }
 
   private async startNormal(profile:Profile,entry:Running,routeAlreadySelected:boolean){
@@ -498,9 +490,8 @@ export class ExternalEngine {
       const regionPolicy=requested?.ipRegion;
       let effective=identity;
       if(requested && regionPolicy){
-        const saved=this.store.readProxy(id);
-        const geo=await normalRegion({...regionPolicy,zone:!requested.referenceTimeZone && (regionPolicy.zone || !!regionPolicy.proxyLocale)},
-          requested.languages[0],saved?endpointOf(saved.endpoint):undefined,saved?.secret?await unseal(saved.secret):undefined,requested.dns);
+        const geo=await this.regionFromRoute(id,requested);
+        if(regionPolicy.location)route.push(this.nativePosition(geo.position));
         entry.regionCountry=geo.country;
         entry.regionPosition=geo.estimate;
         effective={...requested,languages:requested.languages.length?requested.languages:(geo.locale?[geo.locale]:[]),
@@ -515,6 +506,8 @@ export class ExternalEngine {
       const inPlace=standard!==legacyExecutable && standard===this.executable;
       const binary=inPlace?standard:manual?.nativeWebglInfo?await normalLayoutBinary(this.executable,!!manual.noise?.includes('webglExport'),true):
         layout||lang||zone||useLabRuntime?await normalLayoutBinary(standard,!!manual?.noise?.includes('webglExport')):standard;
+      if(regionPolicy?.location && binary!==this.executable)
+        throw Error('Localização por IP indisponível no componente alternativo selecionado.');
       diagnostics.executable=binary;
       const media=this.store.media(id);
       const blocks=[...(media.camera==='block'?['VideoCapture','blocked']:[]),...(media.microphone==='block'?['AudioCapture','blocked']:[])];
@@ -631,43 +624,6 @@ export class ExternalEngine {
         define(window, 'outerHeight', g.outerHeight);
       }, geometry);
     }
-    const webgl = entry.requested.mode === 'manual' ? entry.requested.localWebgl : undefined;
-    if (
-      webgl?.mode === 'mask' &&
-      webgl.vendor &&
-      webgl.renderer &&
-      webgl.unmaskedVendor &&
-      webgl.unmaskedRenderer
-    ) {
-      const cfg = {
-        vendor: webgl.vendor,
-        renderer: webgl.renderer,
-        unmaskedVendor: webgl.unmaskedVendor,
-        unmaskedRenderer: webgl.unmaskedRenderer,
-      };
-      await context.addInitScript((config) => {
-        const VENDOR = 0x1f00;
-        const RENDERER = 0x1f01;
-        const UNMASKED_VENDOR_WEBGL = 0x9245;
-        const UNMASKED_RENDERER_WEBGL = 0x9246;
-        function patch(proto: unknown) {
-          const target = proto as { getParameter?: (...args: any[]) => any; __webglPatched?: boolean } | undefined;
-          if (!target || typeof target.getParameter !== 'function' || target.__webglPatched) return;
-          const orig = target.getParameter;
-          const fn = function (this: unknown, pname: number) {
-            if (pname === UNMASKED_VENDOR_WEBGL) return config.unmaskedVendor;
-            if (pname === UNMASKED_RENDERER_WEBGL) return config.unmaskedRenderer;
-            if (pname === VENDOR) return config.vendor;
-            if (pname === RENDERER) return config.renderer;
-            return orig.apply(this, arguments as unknown as []);
-          } as ((...args: any[]) => any) & { __webglPatched?: boolean };
-          fn.__webglPatched = true;
-          Object.defineProperty(target, 'getParameter', { value: fn, configurable: true, writable: true });
-        }
-        patch(window.WebGLRenderingContext && window.WebGLRenderingContext.prototype);
-        patch(window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype);
-      }, cfg);
-    }
     // Soft: never let Browser.* CDP abort a live laboratory window.
     try {
       const browserSession = await context.browser()!.newBrowserCDPSession();
@@ -750,16 +706,21 @@ export class ExternalEngine {
       await mkdir(folder, { recursive: true });
       const route = this.route(id, assets.authority,entry.bridge);
       const region=meta.requested.mode==='manual' && meta.requested.ipRegion ?
-        await this.regionFromRoute(id,meta.requested,entry.bridge) : undefined;
+        await this.regionFromRoute(id,meta.requested) : undefined;
       const effective=region && meta.requested.mode==='manual' ? {...meta.requested,
         languages:meta.requested.languages.length || !region.locale ? meta.requested.languages : [region.locale],
         referenceTimeZone:meta.requested.referenceTimeZone??region.zone??null} : meta.requested;
+      if(region){entry.regionCountry=region.country;entry.regionPosition=region.estimate;}
       if(effective.mode==='manual' && effective.languages.length)
         await this.initializeNativeLanguages(folder, route, effective);
       if(region && meta.requested.mode==='manual' && meta.requested.ipRegion) meta.ipRegion={
         observer:new URL(meta.requested.ipRegion.endpoint).origin,zone:region.zone??null,position:!!region.position,at:new Date().toISOString(),
         ...(region.locale && effective.mode==='manual'?{language:effective.languages[0]}:{})};
       await unlink(join(folder,'privacy160-normal-tabs')).catch((err:NodeJS.ErrnoException)=>{if(err.code!=='ENOENT')throw err;});
+      const useNativePosition=process.platform==='win32' && effective.mode==='manual' && !!effective.ipRegion?.location;
+      if(useNativePosition)route.push(this.nativePosition(region?.position));
+      else if(effective.mode==='manual' && effective.ipRegion?.location && !region?.position)
+        throw Error('Geolocalização: o serviço não informou a precisão em metros e este motor não suporta posição indisponível.');
       const context = entry.context = await this.launch(folder, meta.requested.mode==='manual' && meta.requested.titleFromProfile ? [...route,'--window-name='+profile.name] : route, effective,'navigation',entry.backgroundArgs);
       if(entry.lock?.lost)throw Error('Bloqueio compartilhado: conexão interrompida.');
       let released = false;
@@ -783,6 +744,16 @@ export class ExternalEngine {
       });
       assertContextAvailable(context);
       this.controlEvent('advanced-control-created',entry,'launch');
+      const geoPermission = meta.requested.mode === 'manual' ? meta.requested.geolocation : undefined;
+      // Ask uses Chromium's per-site decision, including any saved consent.
+      if (geoPermission === 'allow' || geoPermission === 'block') {
+        const controller = await context.browser()!.newBrowserCDPSession();
+        const origins=geoPermission==='allow' && meta.requested.mode==='manual'?meta.requested.locationOrigins:undefined;
+        // Chromium releases permission overrides on session detach.
+        for(const origin of origins??[undefined])await controller.send('Browser.setPermission', {permission:{name:'geolocation'},origin,
+          setting:geoPermission === 'allow' ? 'granted' : 'denied'});
+      }
+      if(!useNativePosition && meta.requested.mode==="manual" && meta.requested.ipRegion?.location && region?.position) await context.setGeolocation(region.position);
       // Advanced laboratory: open-and-stay. Full chrome:// / Browser.* CDP verification
       // has crashed Privacy160/CEF mid-check (abre e fecha).
       if(entry.mode==='laboratory'){
@@ -840,15 +811,6 @@ export class ExternalEngine {
       const browserSession = await context.browser()!.newBrowserCDPSession();
       try { await browserSession.send('Browser.setDownloadBehavior', { behavior: 'default' }); }
       finally { await browserSession.detach(); }
-      const geoPermission = meta.requested.mode === 'manual' ? meta.requested.geolocation : undefined;
-      // Ask uses Chromium's per-site decision, including any saved consent.
-      if (geoPermission === 'allow' || geoPermission === 'block') {
-        const controller = await context.browser()!.newBrowserCDPSession();
-        const origins=geoPermission==='allow' && meta.requested.mode==='manual'?meta.requested.locationOrigins:undefined;
-        for(const origin of origins??[undefined])await controller.send('Browser.setPermission', {permission:{name:'geolocation'},origin,
-          setting:geoPermission === 'allow' ? 'granted' : 'denied'});
-      }
-      if(meta.requested.mode==="manual" && meta.requested.ipRegion?.location && region?.position) await context.setGeolocation(region.position);
       const media=this.store.media(id);
       await applyMedia(context,media);
       meta.media=media;

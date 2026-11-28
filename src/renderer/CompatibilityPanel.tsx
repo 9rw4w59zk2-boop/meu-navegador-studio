@@ -22,7 +22,13 @@ function RtcControl({value,change,state,disabled}:{value:CompatibilityRtc;change
   </select></label>;
 }
 export function CompatibilityPanel(){
-  return <CompatibilityRelease releaseId={privacy160[0].id}/>;
+  const [id,setId]=useState(privacy160[0].id);
+  return <>
+    {privacy160.length>1 && <label>Pacote de compatibilidade<select value={id} onChange={event=>setId(event.target.value)}>
+      {privacy160.map(release=><option key={release.id} value={release.id}>{release.name}</option>)}
+    </select></label>}
+    <CompatibilityRelease key={id} releaseId={id}/>
+  </>;
 }
 export function CompatibilityRelease({releaseId,initialName='',initialHome=''}:{releaseId?:string;initialName?:string;initialHome?:string}){
   const [rtc,setRtc]=useState<CompatibilityRtc>({mode:'inherit'});

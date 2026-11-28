@@ -4,6 +4,13 @@
   "httpsBase": null,
   "releases": [
     {
+      "id": "privacy160-160.0.8176.0-ba2d994504eeb32e",
+      "version": "160.0.8176.0",
+      "file": "privacy160-160.0.8176.0-ba2d994504eeb32e.zip",
+      "bytes": 564913186,
+      "sha": "ba2d994504eeb32e1c77f3158d237d622f90aa8afe4bd39affdb12044e0c8b02"
+    },
+    {
       "id": "privacy160-160.0.8176.0-a5532b662e20d86e",
       "version": "160.0.8176.0",
       "file": "privacy160-160.0.8176.0-a5532b662e20d86e.zip",

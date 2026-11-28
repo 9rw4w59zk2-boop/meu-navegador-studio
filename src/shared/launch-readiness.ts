@@ -10,7 +10,6 @@ export function normalPolicyNeeds(identity:IdentitySettings,media:MediaPolicy,ro
   if(!['manual','failover','alternate','hourly'].includes(route))needs.push('sondagem e seleção automática do proxy');
   if(identity.mode==='manual'){
     if(identity.geolocation==='allow' && !identity.locationOrigins?.length)needs.push('permissão global de localização');
-    if(identity.ipRegion?.location)needs.push('coordenadas do site pela rota');
     if(identity.requireNativeIdentity && identity.launchFlags?.includes('--restore-last-session'))
       needs.push('verificação inicial com restauração nativa de sessão');
   }

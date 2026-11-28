@@ -133,10 +133,8 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
       if (policy?.referenceTimeZone) setZone(policy.referenceTimeZone);
       if (policy?.sansFamily) setSansFamily(policy.sansFamily);
       if (policy?.extraFonts) setExtraFonts(policy.extraFonts);
-      if (policy?.virtualCameras) {
-        setVirtualCameras(policy.virtualCameras);
-        setVirtualAudio(policy.virtualAudio ?? {inputs:3,outputs:3});
-      }
+      setVirtualCameras(policy?.virtualCameras);
+      setVirtualAudio(policy?.virtualAudio ?? {inputs:3,outputs:3});
       setPresetNotice('Predefinição aplicada ao formulário: '+preset.nome+'. Você pode ajustar antes de criar.');
     }catch(e){setPresetNotice(e instanceof Error?e.message:'Falha ao aplicar a predefinição.');}
   }
@@ -210,7 +208,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   }, [profile.id]);
 
   function onlyDisclosurePreferences(current = restrictions) {
-    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !clientRectsNoise && !macAddress.trim() && !deviceName.trim() && !turnEndpoint.trim().trim() && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
+    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !clientRectsNoise && !macAddress.trim() && !deviceName.trim() && !turnEndpoint.trim().trim() && !argumentText.trim() && virtualCameras === undefined && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
       !display.size && !display.scale && display.screen === 'monitor';
   }
   function drawFontList() {
@@ -254,11 +252,11 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
       ...(maskWebgl?{maskWebgl:true,...(labels?{webglLabels:labels}:{})}:{}),
       ...resolveNoise(noise,savedNoise),
       ...((zoneIp||locationIp||proxyLocale)?{ipRegion:{endpoint:observer.trim(),zone:zoneIp,
-        location:locationIp,...(proxyLocale && nativeZone?{nativeZone:true}:{}),...(zoneIp && zoneNeedsProxy?{requireProxy:true}:{}),...(proxyLocale?{proxyLocale:true}:{})}}:{}),
+        location:locationIp,...(proxyLocale && nativeZone?{nativeZone:true}:{}),...((zoneIp||locationIp||proxyLocale) && zoneNeedsProxy?{requireProxy:true}:{}),...(proxyLocale?{proxyLocale:true}:{})}}:{}),
       ...(dns.trim()?{dns:dns.trim()}:{}), ...(launchFlags?{launchFlags}:{}),
       ...(dnt!==''?{dnt:dnt==='true'}:{}), ...(titleFromProfile?{titleFromProfile:true}:{}),
       ...(startupPages.trim()?{startupPages:startupPages.split(/\r?\n/).map(s=>s.trim()).filter(Boolean)}:{}),
-      ...(virtualCameras ? {virtualCameras,...(virtualAudio.inputs!==3 || virtualAudio.outputs!==3 ? {virtualAudio} : {})} : {}),
+      ...(virtualCameras !== undefined ? {virtualCameras,...(virtualAudio.inputs!==3 || virtualAudio.outputs!==3 ? {virtualAudio} : {})} : {}),
       ...(locationPolicy ? {geolocation:locationPolicy} : {}),
       ...(locationPolicy==='allow' && geoSites.trim()?{locationOrigins:geoSites.trim().split(/\s+/)}:{}),
       ...(restrictions.length ? {restrictions} : {}),
@@ -300,7 +298,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     setCompatibleGraphics(mode==='compatible');
     if(mode==='compatible')setReduceGraphics(true);
     setMaskWebgl(mode==='mask'||mode==='declare');setNativeWebglInfo(mode==='native');
-    setLabels(mode==='declare'?{...genericGraphicsLabels}:undefined);
+    setLabels(previous=>mode==='declare'?(previous??{...genericGraphicsLabels}):undefined);
   }
   function selectScreen(screen:DisplaySettings['screen']){
     if(screen==='layout'){
@@ -406,12 +404,13 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
             </More>
           </Card>
           <Card title="Identificação gráfica">
-            <Choices label="WebGL Metadata" value={metadata==='off'||metadata==='native'?'off':'mask'} options={[
-              {value:'mask',label:'Mask'},{value:'off',label:'Off'}]}
-              onChange={v=>setMetadata(v==='mask'?'compatible':v)}/>
+            <Choices label="WebGL Metadata" value={metadata} options={[
+              {value:'off',label:'Off'},{value:'native',label:'Real',disabled:reduceGraphics},
+              {value:'mask',label:'Mask'},{value:'compatible',label:'Reduzido compatível'},
+              {value:'declare',label:'Rótulos personalizados'}]} onChange={setMetadata}/>
             {metadata==='native' && <small>A abertura normal verifica a identificação WebGL antes de carregar as páginas do perfil.</small>}
             {metadata==='off' && <small>Off desativa a máscara de metadados; a extensão de identificação detalhada continua indisponível por padrão.</small>}
-            {metadata==='mask' && <small>Proteção estrita: os identificadores podem ficar indisponíveis. Para fornecer rótulos genéricos, escolha Reduzido compatível nas opções avançadas.</small>}
+            {metadata==='mask' && <small>Proteção estrita: os identificadores podem ficar indisponíveis. Para fornecer rótulos genéricos, escolha Reduzido compatível.</small>}
             {(labels || compatibleGraphics) && <p>Fabricante declarado: {(labels??genericGraphicsLabels).unmaskedVendor} · Renderizador declarado: {(labels??genericGraphicsLabels).unmaskedRenderer}</p>}
             <Choices label="WebGPU" value={restrictions.includes('webgpu')?'blocked':reduceGraphics?'reduced':'automatic'}
               options={[{value:'automatic',label:'Real',disabled:compatibleGraphics},{value:'reduced',label:'Reduzido',disabled:nativeWebglInfo},{value:'blocked',label:'Bloquear'}]}
@@ -422,13 +421,9 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
                 }
               }}/>
             <small>{restrictions.includes('webgpu')?'Bloqueia a obtenção de adaptadores WebGPU; aplicações que dependem deles podem não funcionar.':reduceGraphics?'Reduz os identificadores, mas não oculta todos os recursos e limites do adaptador.':'WebGPU mantém os dados nativos do adaptador.'}</small>
-            {compatibleGraphics && <small>Mask usa identificadores genéricos e exige WebGPU reduzido ou bloqueado.</small>}
-            {nativeWebglInfo && <small>Para reduzir WebGPU, desative a divulgação real de WebGL nas opções avançadas.</small>}
+            {compatibleGraphics && <small>Reduzido compatível usa identificadores genéricos e exige WebGPU reduzido ou bloqueado.</small>}
+            {nativeWebglInfo && <small>Para reduzir WebGPU, selecione outra política de WebGL.</small>}
             <More label="Opções avançadas de GPU">
-            <label><input type="checkbox" disabled={reduceGraphics} checked={metadata==='native'} onChange={e=>setMetadata(e.target.checked?'native':'off')}/>Divulgar fabricante e renderizador reais</label>
-            {!['off','native'].includes(metadata) && <label>Tipo de proteção<select value={metadata} onChange={e=>setMetadata(e.target.value)}>
-              <option value="mask">Ocultar identificadores</option><option value="compatible">Reduzido compatível · genéricos</option>
-              <option value="declare">Editar quatro rótulos</option></select></label>}
             {reduceGraphics && <small>Para divulgar a GPU real, use informações gráficas automáticas.</small>}
             {compatibleGraphics && <small>O WebGL informa Generic e Generic Renderer. O WebGPU oculta fabricante, arquitetura, dispositivo e descrição. Os recursos e limites de renderização continuam disponíveis.</small>}
             {nativeWebglInfo && <small>Todos os sites deste perfil poderão consultar os identificadores WebGL fornecidos pelo driver.</small>}
@@ -493,9 +488,10 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
                 {profile.id && <button type="button" className="secondary" onClick={()=>void window.desktop.profiles.nativeSettings(profile.id,'location').catch(e=>setError(e.message))}>Gerenciar consentimento por site no Chromium</button>}
                 {locationPolicy==='allow' && <label>Origens HTTPS autorizadas por você<textarea value={geoSites} onChange={e=>setGeoSites(e.target.value)} placeholder="https://exemplo.com"/><small>Na abertura normal, informe um site HTTPS por linha. Outros sites mantêm suas permissões. A localização física depende do Windows. Sem sites, a permissão global exige Laboratório.</small></label>}
                 <More label="Região pela saída de rede">
-                  <label><input type="checkbox" checked={locationIp} onChange={e=>{setLocationIp(e.target.checked);if(e.target.checked && !observer.trim())setObserver('https://ipwho.is/');}}/>Usar coordenadas aproximadas do IP (Laboratório)</label>
+                  <label><input type="checkbox" checked={locationIp} onChange={e=>{setLocationIp(e.target.checked);if(e.target.checked && !observer.trim())setObserver('https://ipwho.is/');}}/>Usar localização aproximada pela rota do perfil</label>
+                  {locationIp && <small>Estimativa por IP. Quando o serviço omite a precisão em metros, o site recebe “posição indisponível”.</small>}
                   {(zoneIp||locationIp||proxyLocale) && <><label>Serviço regional HTTPS<input required type="url" value={observer} onChange={e=>setObserver(e.target.value)}/></label>
-                  <small>Ao abrir, o serviço receberá uma consulta pela rota do perfil. A localização exige coordenadas e precisão em metros. A permissão de cada site continua separada.</small></>}
+                  <small>Ao abrir, o serviço receberá uma consulta pela rota do perfil. A permissão de cada site continua separada.</small></>}
                 </More>
               </Card>
               <Card title="DNS personalizado">
@@ -569,10 +565,12 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
                 <small>O modo reduzido mantém 11 famílias de base para texto, símbolos e emoji. As famílias adicionais participam da seleção e da enumeração. Fontes fornecidas pela página continuam disponíveis.</small>
               </More>
               </div><More label="Dispositivos de mídia">
-                <label>Dispositivos de captura<select value={virtualCameras??''} onChange={e=>setVirtualCameras(Number(e.target.value)||undefined)}>
-                  <option value="">Dispositivos do sistema</option>{Array.from({length:10},(_,i)=><option key={i} value={i+1}>{i+1} câmera(s) sintética(s) e áudio de teste do Chromium</option>)}
-                </select></label><small>Os dispositivos de teste produzem mídia sintética. O site precisa ter permissão para capturar. Os sites só veem as informações liberadas para a origem.</small>
-                {virtualCameras && <fieldset><legend>Enumeração de áudio sintético</legend>
+                <label>Dispositivos de mídia<select value={virtualCameras===undefined?'real':'synthetic'} onChange={e=>setVirtualCameras(e.target.value==='real'?undefined:0)}>
+                  <option value="real">Dispositivos do sistema</option><option value="synthetic">Dispositivos de teste</option>
+                </select></label>
+                {virtualCameras !== undefined && <fieldset><legend>Quantidades de dispositivos de teste</legend>
+                  <label>Câmeras<select value={virtualCameras} onChange={e=>setVirtualCameras(Number(e.target.value))}>
+                    {Array.from({length:11},(_,n)=><option key={n}>{n}</option>)}</select></label>
                   {(['inputs','outputs'] as const).map(key=><label key={key}>{key==='inputs'?'Entradas de áudio sintéticas':'Saídas de áudio sintéticas'}
                     <select value={virtualAudio[key]} onChange={e=>setVirtualAudio({...virtualAudio,[key]:Number(e.target.value)})}>
                       {Array.from({length:11},(_,n)=><option key={n}>{n}</option>)}</select></label>)}

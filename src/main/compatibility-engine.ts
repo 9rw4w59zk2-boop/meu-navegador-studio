@@ -6,7 +6,7 @@ import {unseal} from './proxy-credentials';
 import {join,dirname} from 'node:path';
 import {mkdir,readFile,readdir,rm,realpath,lstat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
-import {createReadStream} from 'node:fs';
+import {createReadStream,existsSync} from 'node:fs';
 import {legacyVersionFor, prepareLegacyCopy, previousCompatibilityKeys} from './legacy-chromium-profile';
 import {resumePackage,validateSource} from './engine-download.mjs';
 import privacy160 from '../../resources/engine-packages/privacy160-releases.json';
@@ -73,7 +73,16 @@ export class CompatibilityEngine {
     return dir;
   }
   private profiles(){
-    return [this.release.id,this.restrictedRelease,...previousCompatibilityKeys].flatMap(key=>this.store.compatibilityProfiles(key).map(profile=>({
+    const own=[this.release.id,this.restrictedRelease];
+    const previousPackages=compatibilityCatalog.filter(r=>r.id!==defaultCompatibilityId);
+    return [...own,...previousCompatibilityKeys].flatMap(key=>this.store.compatibilityProfiles(key).filter(profile=>{
+      if(own.includes(key))return true;
+      // A migrated copy may have accumulated new cookies and history since 0.4.9.
+      // Route that UUID to its existing package instead of copying the old source again.
+      const suffix=key.endsWith('-private')?'-private':'';
+      const existing=previousPackages.find(r=>existsSync(join(this.userData,'compatibility-profiles',r.id+suffix,profileId(profile.id))));
+      return this.release.id===(existing?.id??defaultCompatibilityId);
+    }).map(profile=>({
       ...profile,key,restricted:key.endsWith('-private'),open:this.windows.has(profile.id),routeError:this.routeErrors.get(profile.id)
     })));
   }
