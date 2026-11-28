@@ -294,6 +294,8 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [selectedIds,setSelectedIds]=useState<Set<string>>(new Set());
   const [deleteTargets,setDeleteTargets]=useState<string[]|null>(null);
   const [deleting,setDeleting]=useState(false);
+  const [shownProxies,setShownProxies]=useState<Record<string,{username:string;password:string}>>({});
+  const [revealingProxy,setRevealingProxy]=useState<string|null>(null);
   const api=window.desktop.profiles;
   useEffect(()=>{try{localStorage.setItem(workspacePreferenceKey,JSON.stringify(preferences));setPreferencesError(false);}catch{setPreferencesError(true);}},[preferences]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{
@@ -348,6 +350,17 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     setDeleting(false);setDeleteTargets(null);
     if(removed)setNotice(removed+' '+(removed===1?'perfil excluído':'perfis excluídos')+'.');
     if(failed.length)setError(failed.length+' perfil(is) não foram excluídos: '+failed.slice(0,5).join(', ')+(failed.length>5?'…':'')+'. Feche os perfis e tente novamente.');
+  }
+  async function toggleProxySecrets(id:string){
+    if(shownProxies[id]){setShownProxies(prev=>{const next={...prev};delete next[id];return next;});return;}
+    if(revealingProxy)return;
+    setRevealingProxy(id);
+    try{
+      const credentials=await api.revealProxyCredentials(id);
+      if(credentials)setShownProxies(prev=>({...prev,[id]:credentials}));
+      else setNotice('Esse proxy não tem usuário e senha salvos.');
+    }catch(err){setError(message(err));}
+    finally{setRevealingProxy(null);}
   }
   const favoriteIds=new Set(preferences.favorites);
   const favoriteCount=profiles.filter(p=>favoriteIds.has(p.id)).length;
@@ -417,7 +430,11 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
          <td><input type="checkbox" aria-label={'Selecionar '+p.name} checked={selectedIds.has(p.id)} onChange={e=>toggleSelected(p.id,e.target.checked)}/></td>
         <th scope="row"><div className="profile-name"><button type="button" className="favorite-star" aria-label={favoriteIds.has(p.id)?`Retirar ${p.name} dos favoritos`:`Adicionar ${p.name} aos favoritos`} aria-pressed={favoriteIds.has(p.id)} title={favoriteIds.has(p.id)?'Retirar dos favoritos':'Adicionar aos favoritos'} onClick={()=>setPreferences(pref=>toggleFavorite(pref,p.id))}>{favoriteIds.has(p.id)?'★':'☆'}</button><i aria-hidden="true">{p.name.charAt(0).toUpperCase()}</i><div><strong>{p.name}</strong>
         <button className="identity-link" disabled={disabled} aria-label="Identidade" onClick={()=>edit(p.id,p.engine==='privacy160'?'Hardware e Fingerprint':'Navegador')}>{p.observation?'Identidade medida':'Identidade pendente'}</button></div></div>{p.problem && <small className="danger">{p.problem}</small>}</th>
-        <td><button className="cell profile-proxy-cell" disabled={disabled} aria-label={'Proxy de '+p.name} onClick={()=>edit(p.id,'Proxy')} title={p.proxy?.error??(p.proxy?`${p.proxy.scheme.toUpperCase()} · ${p.proxy.host}:${p.proxy.port}`:'Sem proxy')}>{!p.proxy?'Sem proxy':<><span className="profile-proxy-type">{p.proxy.scheme.toUpperCase()}</span><span className="profile-proxy-endpoint">{p.proxy.host}:{p.proxy.port}</span>{p.proxy.error&&<span className="profile-proxy-error">Com erro</span>}</>}</button></td>
+        <td><div className="profile-proxy-display">
+          <button className="cell profile-proxy-cell" disabled={disabled} aria-label={'Proxy de '+p.name} onClick={()=>edit(p.id,'Proxy')} title={p.proxy?.error??(p.proxy?`${p.proxy.scheme.toUpperCase()} · ${p.proxy.host}:${p.proxy.port}`:'Sem proxy')}>{!p.proxy?'Sem proxy':<><span className="profile-proxy-type">{p.proxy.scheme.toUpperCase()}</span><span className="profile-proxy-endpoint">{p.proxy.host}:{p.proxy.port}</span>{p.proxy.error&&<span className="profile-proxy-error">Com erro</span>}</>}</button>
+          {p.proxy?.authenticated&&<button type="button" className="profile-proxy-reveal" disabled={revealingProxy!==null} onClick={()=>void toggleProxySecrets(p.id)} aria-label={(shownProxies[p.id]?'Ocultar':'Mostrar')+' usuário e senha do proxy de '+p.name}>{shownProxies[p.id]?'Ocultar login':revealingProxy===p.id?'Lendo…':'Mostrar login'}</button>}
+          {shownProxies[p.id]&&<div className="profile-proxy-secret" aria-label="Credenciais visíveis do proxy"><span>Usuário: {shownProxies[p.id].username}</span><span>Senha: {shownProxies[p.id].password}</span></div>}
+        </div></td>
         <td>{p.group||'Sem grupo'}</td><td className="tags">{p.tags?p.tags.split(', ').map(t=><span key={t}>{t}</span>):'—'}</td>
         <td><span className={'badge '+p.state}>{{open:'Aberto',closed:'Pronto',starting:'Iniciando',closing:'Encerrando',error:'Erro'}[p.state]}{p.open && p.launchMode?(p.launchMode==='normal'?'':' · Diagnóstico'):''}</span></td>
         <td><span className="profile-browser-version" title={p.engine==='privacy160'?'Chromium '+(p.engineVersion??runtime?.privacy160??'160'):'Electron · arquivado'}>{p.engine==='privacy160'?'160':'Electron'}</span></td>
