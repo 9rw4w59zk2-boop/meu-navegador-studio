@@ -31,7 +31,7 @@ import { ProfileStore } from './profile-store';
 import { ProfileManager } from './profile-manager';
 import { log } from './log';
 import {checkCatalog} from './catalog-session';
-import {parseIncognitonCsv} from '../shared/incogniton-import';
+import {parseIncognitonCsv,csvReferencePrivacy} from '../shared/incogniton-import';
 import {auditIdentityPolicy,compareIdentityPolicies} from './identity-policy-audit';
 import {assessAdvancedWebGLBatch} from './advanced-webgl-report';
 import type {WebGLNativeProbe} from './advanced-webgl-probe';
@@ -120,6 +120,20 @@ async function start() {
     });
     if(confirmation.response===0)return null;
     const updateExisting=confirmation.response===2;
+    // Independent opt-ins: a plain Incogniton CSV rarely contains Studio IDs.
+    // Choosing fingerprints enables automatic distinct IDs without editing CSV.
+    async function optIn(message:string,detail:string){
+      const choice=await dialog.showMessageBox(parent,{type:'question',
+        title:'Opções da importação Incogniton',message,detail,
+        buttons:['Não','Sim'],defaultId:1,cancelId:0,noLink:true});
+      return choice.response===1;
+    }
+    const includeProxies=await optIn('Importar os proxies do CSV?',
+      'Usar endereço, porta, usuário e senha por perfil quando estiverem no arquivo. Credenciais serão protegidas no Windows. Nenhum proxy será inventado.');
+    const assignFingerprints=await optIn('Atribuir uma fingerprint para cada perfil?',
+      'Usar IDs exclusivos, quando disponíveis, do catálogo instalado do Chromium 160. A coluna studio_fingerprint_id permite escolher um ID específico; sem ela, a escolha será automática.');
+    const applyReferencePrivacy=await optIn('Aplicar os ajustes de privacidade da sua referência Normal?',
+      'WebRTC: Alterado; Canvas 2D: Noise; AudioContext: Noise; WebGL Image: Off; WebGL Metadata: Real; WebGPU: Real. Fuso horário do CSV será mantido.');
     // Confirmed import never overwrites existing profiles. Assign a distinct
     // verified catalog ID to each "auto" row while the supply lasts.
     const existingProfiles=new Map(store.list().map(p=>[p.name.trim().toLocaleLowerCase('pt-BR'),p]));
@@ -130,7 +144,7 @@ async function start() {
       seen.add(name);
       return updateExisting || !existingProfiles.has(name);
     });
-    const needsCatalog=rows.some(row=>row.fingerprintId!==null);
+    const needsCatalog=assignFingerprints && rows.length>0;
     const pool=needsCatalog?await checkCatalog('primary','normal'):null;
     const available=pool
       ?pool.eligible.filter(e=>!pool.supportsIndividualHardware || !!(e.manual.limits&&e.hardware))
@@ -144,7 +158,7 @@ async function start() {
     }
     const remaining=[...available.map(e=>e.id).filter(id=>previouslyUsed.has(id))];
     const choices=[...shuffled,...remaining];
-    const reserved=new Set(rows.map(row=>row.fingerprintId).filter((id):id is string=>!!id&&id!=='auto'));
+    const reserved=new Set(assignFingerprints?rows.map(row=>row.fingerprintId).filter((id):id is string=>!!id&&id!=='auto'):[]);
     for(const id of reserved)if(!allowed.has(id))
       throw Error('O fingerprint '+id+' não está disponível no catálogo verificado do Chromium 160.');
     const autoChoices=choices.filter(id=>!reserved.has(id));
@@ -153,13 +167,13 @@ async function start() {
     for(const row of rows){
       let ticket:string|null=null;
       try{
-        const selectedId=row.fingerprintId===null?null:row.fingerprintId==='auto'
-          ?autoChoices.length?autoChoices[next++%autoChoices.length]:null:row.fingerprintId;
-        if(row.fingerprintId!==null&&!selectedId)
+        const selectedId=!assignFingerprints?null:row.fingerprintId&&row.fingerprintId!=='auto'
+          ?row.fingerprintId:autoChoices.length?autoChoices[next++%autoChoices.length]:null;
+        if(assignFingerprints&&!selectedId)
           throw Error('Nenhum fingerprint compatível disponível para a atribuição automática.');
         let endpoint:import('../shared/proxy').ProxyEndpoint|null=null;
         let auth:ProxyAuth='none';
-        if(row.proxyUrl){
+        if(includeProxies&&row.proxyUrl){
           const credentials=row.proxyUsername&&row.proxyPassword
             ?{username:row.proxyUsername,password:row.proxyPassword}:null;
           if(credentials&&row.proxyUrl.includes('@'))
@@ -177,16 +191,25 @@ async function start() {
         }
         const prior=existingProfiles.get(row.name.trim().toLocaleLowerCase('pt-BR'));
         if(prior){
-          if(row.proxyUrl&&endpoint){
+          if(includeProxies&&row.proxyUrl&&endpoint){
             const saved=await profiles.setProxy(prior.id,endpoint,auth,parent);
             if(!saved)throw Error('A configuração de proxy foi cancelada.');
           }
           if(selectedId)await profiles.assignImportedCatalog(prior.id,selectedId);
-          if(row.proxyUrl||selectedId)updated++;else skipped++;
+          if(applyReferencePrivacy){
+            const current=store.identity(prior.id).requested;
+            profiles.setIdentity(prior.id,csvReferencePrivacy(current));
+          }
+          if((includeProxies&&row.proxyUrl)||selectedId||applyReferencePrivacy)updated++;else skipped++;
         }else{
-          await profiles.createConfigured({name:row.name,group:row.group,home:'',tags:'',engine:'privacy160'},
-            {identity:row.identity,proxy:{endpoint,auth,observer:null,rotation:null},
+          const id=await profiles.createConfigured({name:row.name,group:row.group,home:'',tags:'',engine:'privacy160'},
+            {identity:applyReferencePrivacy?csvReferencePrivacy(row.identity):row.identity,
+              proxy:{endpoint,auth,observer:null,rotation:null},
               sharedLock:false,...(selectedId?{catalog:{mode:'manual' as const,id:selectedId}}:{})},parent);
+          // The catalog records GPU labels separately; the user explicitly
+          // requested native WebGL metadata rather than the catalog mask.
+          if(applyReferencePrivacy && selectedId)
+            profiles.setIdentity(id,csvReferencePrivacy(store.identity(id).requested));
           created++;
         }
       }catch(error){
