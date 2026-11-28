@@ -180,6 +180,27 @@ export class ProfileStore {
     }
   }
 
+  /** Update only the catalog reference and identity of a closed existing profile.
+   * Existing cookies, userData, proxies and other settings remain untouched.
+   * The two changes commit atomically. */
+  replaceImportedCatalog(id:string,receipt:{id:string;sha256:string;version:string;windowSize?:string},identity:IdentitySettings){
+    const profile=this.get(id);
+    if(profile.engine!=='privacy160')throw Error('Fingerprint Studio exige Chromium 160.');
+    const approved=validateIdentity(identity);
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      this.db.prepare('INSERT INTO catalog_references(profile,entry,digest,engine_version) VALUES(?,?,?,?) ON CONFLICT(profile) DO UPDATE SET entry=excluded.entry,digest=excluded.digest,engine_version=excluded.engine_version')
+        .run(profile.id,receipt.id,receipt.sha256,receipt.version);
+      this.db.prepare('DELETE FROM catalog_window_sizes WHERE profile=?').run(profile.id);
+      if(receipt.windowSize!==undefined){
+        validateDisplay({screen:'monitor',scale:null,size:receipt.windowSize,sizeMode:'custom'});
+        this.db.prepare('INSERT INTO catalog_window_sizes(profile,size) VALUES(?,?)').run(profile.id,receipt.windowSize);
+      }
+      this.saveIdentity(profile.id,approved);
+      this.db.exec('COMMIT');
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
+  }
+
   /** Keep the legacy normal partition byte-for-byte compatible. */
   partition(input:unknown){return 'persist:perfil-'+(this.workspace==='advanced'?'advanced-':'')+profileId(input);}
   bindingId(input:unknown){return (this.workspace==='advanced'?'advanced:':'')+profileId(input);}
