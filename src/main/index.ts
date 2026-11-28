@@ -110,22 +110,25 @@ async function start() {
     const confirmation=await dialog.showMessageBox(parent,{
       type:'warning',
       title:'Confirmar importação Incogniton',
-      message:'Criar '+parsed.rows.length+' perfis novos no Modo Normal?',
+      message:'Importar até '+parsed.rows.length+' perfis no Modo Normal?',
       detail:'Prévia: '+sample+(parsed.rows.length>5?'…':'')+'\n\n'
         +'Serão importados nome, grupo, fuso, WebRTC, proxy e fingerprint Studio (se informado). '
-        +'Perfis com nome já existente serão ignorados. '
-        +'Não serão transferidos proxies, credenciais, cookies, sessões, histórico, extensões ou fingerprints proprietárias.\n\n'
+        +'Você poderá optar por atualizar apenas proxy/fingerprint de perfis já existentes. '
+        +'Credenciais do proxy serão protegidas pelo Windows. Cookies, sessões, histórico, extensões e fingerprints proprietárias não são transferidos.\n\n'
         +warning+'\n\nO arquivo original não será alterado.',
-      buttons:['Cancelar','Importar perfis'],defaultId:0,cancelId:0,noLink:true
+      buttons:['Cancelar','Importar novos','Importar novos e atualizar existentes'],defaultId:0,cancelId:0,noLink:true
     });
-    if(confirmation.response!==1)return null;
+    if(confirmation.response===0)return null;
+    const updateExisting=confirmation.response===2;
     // Confirmed import never overwrites existing profiles. Assign a distinct
     // verified catalog ID to each "auto" row while the supply lasts.
-    const existing=new Set(store.list().map(p=>p.name.trim().toLocaleLowerCase('pt-BR')));
+    const existingProfiles=new Map(store.list().map(p=>[p.name.trim().toLocaleLowerCase('pt-BR'),p]));
+    const seen=new Set<string>();
     const rows=parsed.rows.filter(row=>{
       const name=row.name.trim().toLocaleLowerCase('pt-BR');
-      if(existing.has(name))return false;
-      existing.add(name);return true;
+      if(seen.has(name))return false;
+      seen.add(name);
+      return updateExisting || !existingProfiles.has(name);
     });
     const needsCatalog=rows.some(row=>row.fingerprintId!==null);
     const pool=needsCatalog?await checkCatalog('primary','normal'):null;
@@ -145,7 +148,7 @@ async function start() {
     for(const id of reserved)if(!allowed.has(id))
       throw Error('O fingerprint '+id+' não está disponível no catálogo verificado do Chromium 160.');
     const autoChoices=choices.filter(id=>!reserved.has(id));
-    let next=0,created=0,skipped=parsed.rows.length-rows.length;
+    let next=0,created=0,updated=0,skipped=parsed.rows.length-rows.length;
     const failures:string[]=[];
     for(const row of rows){
       let ticket:string|null=null;
@@ -168,10 +171,20 @@ async function start() {
           endpoint=endpointOf({scheme:staged.scheme??'http',host:staged.host,port:staged.port});
           if(staged.ticket){ticket=staged.ticket;auth={ticket};}
         }
-        await profiles.createConfigured({name:row.name,group:row.group,home:'',tags:'',engine:'privacy160'},
-          {identity:row.identity,proxy:{endpoint,auth,observer:null,rotation:null},
-            sharedLock:false,...(selectedId?{catalog:{mode:'manual' as const,id:selectedId}}:{})},parent);
-        created++;
+        const prior=existingProfiles.get(row.name.trim().toLocaleLowerCase('pt-BR'));
+        if(prior){
+          if(row.proxyUrl&&endpoint){
+            const saved=await profiles.setProxy(prior.id,endpoint,auth,parent);
+            if(!saved)throw Error('A configuração de proxy foi cancelada.');
+          }
+          if(selectedId)await profiles.assignImportedCatalog(prior.id,selectedId);
+          if(row.proxyUrl||selectedId)updated++;else skipped++;
+        }else{
+          await profiles.createConfigured({name:row.name,group:row.group,home:'',tags:'',engine:'privacy160'},
+            {identity:row.identity,proxy:{endpoint,auth,observer:null,rotation:null},
+              sharedLock:false,...(selectedId?{catalog:{mode:'manual' as const,id:selectedId}}:{})},parent);
+          created++;
+        }
       }catch(error){
         // Never include CSV proxy URLs or credentials in an error dialog.
         failures.push('Linha '+row.sourceRow+' ('+row.name+'): não foi possível validar ou salvar proxy/fingerprint.');
@@ -179,7 +192,7 @@ async function start() {
       }finally{if(ticket)profiles.paste.discard(ticket);}
     }
     changed();
-    return {created,skipped,unmapped:parsed.ignoredColumns,failed:failures.length,
+    return {created,updated,skipped,unmapped:parsed.ignoredColumns,failed:failures.length,
       errors:failures.slice(0,20)};
   });
 
