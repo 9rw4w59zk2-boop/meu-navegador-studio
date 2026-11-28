@@ -1,4 +1,5 @@
 import {prepareClientRectsExtension} from './client-rects-extension';
+import {probeDeclaredWebGL,verifyDeclaredWebGL} from './advanced-webgl-probe';
 import { readEndpointRecord, waitForProfileEndpoint } from './profile-endpoint';
 import {localNetworkPermissions,trackingPreferences} from './normal-preferences';
 import {useEngine} from './engine-usage';
@@ -638,6 +639,16 @@ export class ExternalEngine {
     await entry.bridge?.attach(context);
     if (isReleased() || entry.controlEnded) throw new BrowserUnavailableError(entry.controlEnded ?? 'context-closed');
     const tab = context.pages().find((p) => !p.isClosed()) ?? await context.newPage();
+    // The Advanced fast path skipped graphics verification. Read the same
+    // native WebGL surfaces before visiting the external site, so a selected
+    // fingerprint is never silently treated as applied when its extension is
+    // missing. No driver emulation or prototype patching is performed.
+    if(effective.mode==='manual' && effective.webglLabels){
+      const reading=await probeDeclaredWebGL(tab);
+      const problems=verifyDeclaredWebGL(effective,reading);
+      if(problems.length)throw Error('Fingerprint WebGL não aplicada no Avançado: '+problems.join(' · '));
+      log('advanced-catalog-webgl-verified '+id);
+    }
     // Soft version stamp only — do not navigate chrome://version (can kill CEF).
     entry.version = meta.version = context.browser()!.version();
     meta.runtime = {

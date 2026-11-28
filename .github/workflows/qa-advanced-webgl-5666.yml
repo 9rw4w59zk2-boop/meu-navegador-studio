@@ -1,0 +1,18 @@
+name: QA Aplicação WebGL de catálogo Avançado
+on:
+  push:
+    branches: [fix/avancado-metadados-fingerprint-5666]
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/studio-advanced-webgl-verification.test.mjs tests/studio-5666-advanced-ten.test.mjs
+      - run: npm run build

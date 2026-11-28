@@ -12,6 +12,14 @@ export function applyNormalCatalogGraphics(identity:IdentitySettings,graphics:Ca
     unmaskedVendor:graphics.unmaskedVendor,
     unmaskedRenderer:graphics.unmaskedRenderer
   };
+  // The approved Normal reference uses WebGL Image Off. Advanced reinforced
+  // presets often turn on webglExport Noise. It is not part of the Dolphin
+  // reference, and must not override the selected native WebGL metadata.
+  // Keep Canvas and Audio independently configured.
+  const noise=identity.noise?.filter(item=>item!=='webglExport');
+  const fineNoise=identity.fineNoise?.filter(item=>item!=='webglExport');
   return validateIdentity({...identity,graphics:undefined,nativeWebglInfo:undefined,
-    localWebgl:undefined,maskWebgl:true,webglLabels:labels});
+    localWebgl:undefined,maskWebgl:true,webglLabels:labels,
+    noise:noise?.length?noise:undefined,
+    fineNoise:fineNoise?.length?fineNoise:undefined});
 }
