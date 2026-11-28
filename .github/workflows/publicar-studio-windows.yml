@@ -10,7 +10,8 @@ on:
 
 concurrency:
   group: studio-win-updates
-  cancel-in-progress: false
+  # Avoid publishing a stale installer when newer commits arrive.
+  cancel-in-progress: true
 
 permissions:
   contents: write
