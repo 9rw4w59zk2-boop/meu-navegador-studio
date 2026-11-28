@@ -1,6 +1,6 @@
 import {regionalIdentity} from '../../shared/advanced/profile-region';
 import {proxyUri} from '../../shared/proxy';
-import { identidadeDaPredefinicao, type AjustesPrivacidade } from '../../shared/advanced/privacidade'
+import { identidadeDaPredefinicao, AJUSTES_REFERENCIA_NORMAL, type AjustesPrivacidade } from '../../shared/advanced/privacidade'
 import type {Perfil,Proxy} from '../../shared/advanced/types';
 import {validateIdentity,type IdentitySettings} from '../../shared/identity';
 import {installedPrivacyVersion} from '../external-engine';
@@ -44,10 +44,8 @@ export async function criarPerfil(nome:string,options:{sistema:string;etiqueta?:
   if(options.sistema!=='windows')throw Error('Os motores instalados executam Windows. Selecione Windows para criar o perfil.');
   const identity:IdentitySettings=options.privacidade==='personalizada'
     ? identidadeDaPredefinicao(options.ajustesPrivacidade!,!!options.proxy)
-    : options.privacidade==='padrao'?{version:1,mode:'automatic'}:{
-    version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:options.proxy?'proxyOnly':'inherit',
-    noise:['canvas','audio','webglExport'],individualNoise:['canvas','audio'],graphics:'reduced',fonts:'reduced'
-  };
+    : options.privacidade==='padrao'?{version:1,mode:'automatic'}
+    : identidadeDaPredefinicao({...AJUSTES_REFERENCIA_NORMAL},!!options.proxy);
   const r=runtime();if(r.store.workspace!=='advanced')throw Error('Catálogo incorreto.');
   const draft=proxyDraft(options.proxy);
   try{return await r.profiles.createConfigured({name:nome,group:options.etiqueta?.trim()||'Avançado',tags:options.etiqueta??'',home:'',engine:'privacy160'},
