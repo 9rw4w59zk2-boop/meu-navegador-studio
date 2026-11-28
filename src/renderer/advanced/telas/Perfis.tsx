@@ -126,6 +126,12 @@ export function Perfis({ estado, abaFavoritos, aoNavegarAoVivo }: { estado: Esta
           }catch(error){alert('Falha ao exportar relatório: '+String(error instanceof Error?error.message:error));}}}>
             Salvar relatório das fingerprints
           </button>
+          <button className="btn" onClick={async()=>{try{
+            const saved=await window.desktop.exportIdentityComparison();
+            if(saved)alert('Comparação de políticas salva em JSON.');
+          }catch(error){alert('Falha na comparação: '+String(error instanceof Error?error.message:error));}}}>
+            Comparar Normal / Avançado
+          </button>
         </div>}
       </div>
 
