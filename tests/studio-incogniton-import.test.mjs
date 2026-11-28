@@ -29,8 +29,8 @@ test('importa CSV Incogniton com campos oficiais, UTF-8 e WebRTC',()=>{
  assert.equal(data.rows[0].home,'');
 });
 test('separador ponto e vírgula aceita vírgulas nas notas e aspas',()=>{
- const csv='profile_name;profile_notes;WebRTC_behavior\\n'+
- '"Empresa, B";"nota; com ""texto""";real\\n';
+ const csv='profile_name;profile_notes;WebRTC_behavior\n'+
+ '"Empresa, B";"nota; com ""texto""";real\n';
  const data=parseIncognitonCsv(csv);
  assert.equal(data.rows[0].name,'Empresa, B');
  assert.equal(data.rows[0].identity.webRTC,'inherit');
