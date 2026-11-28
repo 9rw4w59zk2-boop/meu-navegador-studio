@@ -2,7 +2,7 @@ export type StartupRoute = 'manual' | 'failover' | 'alternate' | 'hourly';
 export type ProxyScheme = 'http' | 'https' | 'socks5';
 export interface ProxyEndpoint { scheme: ProxyScheme; host: string; port: number }
 export type CredentialChoice = 'none' | 'prompt' | 'keep';
-export interface ProxyView extends ProxyEndpoint { authenticated: boolean; error?: string }
+export interface ProxyView extends ProxyEndpoint { authenticated: boolean; error?: string; health?: 'ok'|'failed'|'untested' }
 export interface ProxyResult { ip: string; latencyMs: number; authentication?:'accepted'|'notRequired' }
 
 export interface ParsedProxy {username:string|null;scheme:ProxyScheme|null;host:string;port:number;ticket:string|null}
