@@ -5,7 +5,8 @@ title SO UM CLIQUE - Mascara CDP
 mkdir "%USERPROFILE%\Desktop\COMPILATION" 2>nul
 cd /d "%USERPROFILE%\Desktop\COMPILATION"
 
-echo Baixando assistente...
+echo Baixando assistente ATUALIZADO...
+del /f /q "MASCARA-CDP-1-CLICK.ps1" 2>nul
 powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/9rw4w59zk2-boop/meu-navegador-studio/cursor/patch-cdp-runtime-enable-0e73/scripts/MASCARA-CDP-1-CLICK.ps1' -OutFile 'MASCARA-CDP-1-CLICK.ps1'"
 if not exist "MASCARA-CDP-1-CLICK.ps1" (

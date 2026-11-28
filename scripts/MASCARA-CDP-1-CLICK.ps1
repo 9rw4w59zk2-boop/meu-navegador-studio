@@ -86,8 +86,20 @@ $guesses = @(
 if ($env:CHROMIUM_DIR) { $guesses = @($env:CHROMIUM_DIR) + $guesses }
 if ($env:CHROMIUM_SRC) { $guesses = @($env:CHROMIUM_SRC) + $guesses }
 
+function Test-ChromiumSrc([string]$g) {
+  if (-not $g) { return $false }
+  try {
+    # Join-Path / Test-Path throw if the drive letter does not exist (ex: E:).
+    $root = [System.IO.Path]::GetPathRoot($g)
+    if ($root -and -not (Test-Path -LiteralPath $root)) { return $false }
+    return (Test-Path -LiteralPath (Join-Path $g $marker))
+  } catch {
+    return $false
+  }
+}
+
 foreach ($g in $guesses) {
-  if ($g -and (Test-Path -LiteralPath (Join-Path $g $marker))) {
+  if (Test-ChromiumSrc $g) {
     if (-not $candidates.Contains($g)) { $candidates.Add($g) }
   }
 }
@@ -121,11 +133,18 @@ if ($candidates.Count -eq 0) {
 }
 
 if ($candidates.Count -eq 0) {
-  Write-Err "Nao achei nenhuma pasta Chromium com v8\src\inspector\v8-runtime-agent-impl.cc"
-  Write-Host "Sem essa pasta NAO da para patchar. Voce precisa da arvore de compilacao do Privacy160."
-  Log 'sem SRC'
-  Read-Host 'Enter para sair'
-  exit 1
+  Write-Warn "Nao achei automatico. Cole o caminho SRC (pasta que contem a pasta v8)."
+  Write-Host "Exemplo: D:\chromium\src"
+  $manual = Read-Host "SRC"
+  if (Test-ChromiumSrc $manual) {
+    $candidates.Add($manual)
+  } else {
+    Write-Err "Esse caminho nao tem v8\src\inspector\v8-runtime-agent-impl.cc"
+    Write-Host "Sem a arvore do Chromium 160 NAO da para patchar."
+    Log "sem SRC manual=$manual"
+    Read-Host 'Enter para sair'
+    exit 1
+  }
 }
 
 Write-Host "Encontrei:"
