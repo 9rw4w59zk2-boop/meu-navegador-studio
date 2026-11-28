@@ -431,6 +431,16 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
         <th scope="row"><div className="profile-name"><button type="button" className="favorite-star" aria-label={favoriteIds.has(p.id)?`Retirar ${p.name} dos favoritos`:`Adicionar ${p.name} aos favoritos`} aria-pressed={favoriteIds.has(p.id)} title={favoriteIds.has(p.id)?'Retirar dos favoritos':'Adicionar aos favoritos'} onClick={()=>setPreferences(pref=>toggleFavorite(pref,p.id))}>{favoriteIds.has(p.id)?'★':'☆'}</button><i aria-hidden="true">{p.name.charAt(0).toUpperCase()}</i><div><strong>{p.name}</strong>
         <button className="identity-link" disabled={disabled} aria-label="Identidade" onClick={()=>edit(p.id,p.engine==='privacy160'?'Hardware e Fingerprint':'Navegador')}>{p.observation?'Identidade medida':'Identidade pendente'}</button></div></div>{p.problem && <small className="danger">{p.problem}</small>}</th>
         <td><div className="profile-proxy-display">
+          <div className="profile-proxy-status-line">
+            {p.proxy&&<button type="button" className={'profile-proxy-health '+(p.proxy.health??'untested')}
+              disabled={busy.has(p.id)||p.state==='starting'||p.state==='closing'}
+              title={p.proxy.health==='ok'?'Proxy respondeu ao último teste':p.proxy.health==='failed'?'Falha confirmada; clique para testar novamente':'Proxy ainda não testado; clique para testar'}
+              aria-label={'Testar proxy de '+p.name}
+              onClick={()=>void act(p.id,async()=>{const result=await api.testProxy(p.id);setNotice('Proxy de '+p.name+' funcional · IP '+result.ip+' · '+result.latencyMs+' ms.');})}>
+              <span aria-hidden="true">{p.proxy.health==='ok'?'●':p.proxy.health==='failed'?'✕':'●'}</span>
+              <span>{p.proxy.health==='ok'?'Online':p.proxy.health==='failed'?'Offline':'Testar'}</span>
+            </button>}
+          </div>
           <button className="cell profile-proxy-cell" disabled={disabled} aria-label={'Proxy de '+p.name} onClick={()=>edit(p.id,'Proxy')} title={p.proxy?.error??(p.proxy?`${p.proxy.scheme.toUpperCase()} · ${p.proxy.host}:${p.proxy.port}`:'Sem proxy')}>{!p.proxy?'Sem proxy':<><span className="profile-proxy-type">{p.proxy.scheme.toUpperCase()}</span><span className="profile-proxy-endpoint">{p.proxy.host}:{p.proxy.port}</span>{p.proxy.error&&<span className="profile-proxy-error">Com erro</span>}</>}</button>
           {p.proxy?.authenticated&&<button type="button" className="profile-proxy-reveal" disabled={revealingProxy!==null} onClick={()=>void toggleProxySecrets(p.id)} aria-label={(shownProxies[p.id]?'Ocultar':'Mostrar')+' usuário e senha do proxy de '+p.name}>{shownProxies[p.id]?'Ocultar login':revealingProxy===p.id?'Lendo…':'Mostrar login'}</button>}
           {shownProxies[p.id]&&<div className="profile-proxy-secret" aria-label="Credenciais visíveis do proxy"><span>Usuário: {shownProxies[p.id].username}</span><span>Senha: {shownProxies[p.id].password}</span></div>}
