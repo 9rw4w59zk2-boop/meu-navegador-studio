@@ -70,12 +70,13 @@ test('referência de CPU/RAM conserva a tela manual durante a criação automát
     assert.throws(()=>lib.applyPoolHardware(base,{...hardware,width:1600},native),/diverge/);
   }
 });
-test('seleção manual e lote de referências elegíveis sem repetição; nada é reservado se o lote não couber',()=>{
+test('seleção manual e lote de referências elegíveis permitem reutilização somente após esgotar IDs',()=>{
   const pool={eligible:Array.from({length:15},(_,i)=>({id:'id'+i,configuration:'caps-'+i}))};
   const selected=lib.selectEntries(pool,{mode:'auto'},10);assert.equal(new Set(selected).size,10);
-  assert.throws(()=>lib.selectEntries({eligible:[pool.eligible[0],{...pool.eligible[0],id:'outra-origem'}]},{mode:'auto'},2));
+  assert.equal(new Set(lib.selectEntries({eligible:[pool.eligible[0],{...pool.eligible[0],id:'outra-origem'}]},{mode:'auto'},2)).size,2);
   assert.deepEqual(lib.selectEntries(pool,{mode:'manual',id:'id2'},1),['id2']);
-  for(const [choice,n] of [[{mode:'auto'},16],[{mode:'manual',id:'inexistente'},1],[{mode:'manual',id:'id1'},2]])
+  assert.equal(lib.selectEntries(pool,{mode:'auto'},16).length,16);
+  for(const [choice,n] of [[{mode:'manual',id:'inexistente'},1],[{mode:'manual',id:'id1'},2]])
     assert.throws(()=>lib.selectEntries(pool,choice,n));
 });
 test('referências por UUID sobrevivem ao reinício nos dois catálogos e em perfil de compatibilidade',async()=>{
@@ -110,11 +111,11 @@ test('projeção mantém capacidades medidas, identifica limites ausentes e agru
   const third={...original,screen:{...original.screen,width:1280,height:720}};
   const layouts=lib.assessPool([original,third],m,true);
   assert.equal(layouts.distinctWindows,2);assert.equal(layouts.distinct,1);
-  assert.throws(()=>lib.selectEntries(layouts,{mode:'auto'},2),/Solicitados: 2.*disponíveis: 1/);
+  assert.equal(new Set(lib.selectEntries(layouts,{mode:'auto'},2)).size,2);
   assert.ok(pool.records[0].originalDifferences.includes('WebGPU · capacidade inferior: maxStorageBufferBindingSize'));
   assert.equal(pool.measured.gpu.limits.maxStorageBufferBindingSize,1024);
   assert.equal(pool.measured.gpu.limits.maxInterStageShaderComponents,undefined);
-  assert.throws(()=>lib.selectEntries(pool,{mode:'auto'},2));
+  assert.equal(new Set(lib.selectEntries(pool,{mode:'auto'},2)).size,2);
   assert.equal(lib.assessPool([original],{...m,httpUA:'inválido'},true).eligible.length,0);
   assert.equal(lib.assessPool([original],{...m,workWidth:320},true).eligible.length,0);
 });
