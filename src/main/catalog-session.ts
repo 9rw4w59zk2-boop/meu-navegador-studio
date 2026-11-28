@@ -22,8 +22,28 @@ async function catalogSource(){
   }),lstat(manifest).catch((e:NodeJS.ErrnoException)=>{
     if(e.code==='ENOENT')return undefined;throw e;
   })]);
-  if(!extraStat && !manifestStat)
-    return {file:join(app.getAppPath(),'resources/fingerprints/dolphin-fingerprints-pool.json'),expectation:undefined};
+  if(!extraStat && !manifestStat) {
+    // A packaged, read-only extended catalog can accompany the official installer.
+    // A locally imported catalog, when present, always takes precedence.
+    const builtIn=join(app.getAppPath(),'resources','fingerprints');
+    const included=join(builtIn,'dolphin-fingerprints-extended.json');
+    const includedManifest=join(builtIn,'dolphin-fingerprints-extended.manifest.json');
+    const [json,metadataFile]=await Promise.all([
+      lstat(included).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return undefined;throw e;}),
+      lstat(includedManifest).catch((e:NodeJS.ErrnoException)=>{if(e.code==='ENOENT')return undefined;throw e;})
+    ]);
+    if(json || metadataFile){
+      if(!json?.isFile() || !metadataFile?.isFile() || json.isSymbolicLink() ||
+         metadataFile.isSymbolicLink() || json.size>160_000_000)throw Error('Catálogo ampliado incluído incompleto.');
+      const info=JSON.parse(await readFile(includedManifest,'utf8')) as Record<string,unknown>;
+      if(info.schema!==1 || typeof info.sha256!=='string' ||
+         !/^[a-f0-9]{64}$/.test(info.sha256) ||
+         typeof info.count!=='number' || !Number.isSafeInteger(info.count) ||
+         info.count<1 || info.count>20000)throw Error('Manifesto do catálogo ampliado incluído inválido.');
+      return {file:included,expectation:{sha256:info.sha256,count:info.count,extended:true} as CatalogExpectation};
+    }
+    return {file:join(builtIn,'dolphin-fingerprints-pool.json'),expectation:undefined};
+  }
   if(!extraStat || !manifestStat || !extraStat.isFile() || extraStat.isSymbolicLink() ||
      !manifestStat.isFile() || manifestStat.isSymbolicLink() || extraStat.size>160_000_000)
     throw Error('Catálogo ampliado incompleto ou inválido.');
