@@ -1,0 +1,51 @@
+MASCARA CDP — Guia para leigo (Windows)
+=======================================
+
+O que isso resolve?
+  Sites que mostram hasCDP: true no modo Avançado.
+
+O que voce precisa ter ANTES
+  A mesma maquina/pasta onde voce JA consegue compilar o Chromium 160
+  (Privacy160). Sem essa pasta de codigo-fonte, nao da para mascarar
+  o CDP — o vazamento esta dentro do motor, nao no Studio.
+
+Passo a passo (simples)
+  1. Baixe/descompacte o zip Meu-Navegador-Studio-patch-cdp-runtime.zip
+     (ou use o repo na branch cursor/patch-cdp-runtime-enable-0e73).
+
+  2. Abra a pasta "scripts".
+
+  3. De dois cliques em:  COMPILAR-MASCARA-CDP.bat
+
+  4. Quando pedir, cole o caminho do Chromium, por exemplo:
+        D:\chromium\src
+     (tem que existir a pasta v8 dentro).
+
+  5. Quando pedir o OUT, Enter usa:
+        D:\chromium\src\out\Privacy160
+     (ou digite a pasta out que voce ja usa).
+
+  6. Escolha:
+        1 = v8     (tente primeiro)
+        2 = chrome (se o 1 falhar)
+
+  7. Espere a compilacao terminar.
+
+  8. Feche o Studio. Copie o v8.dll ou chrome.dll novo
+     para a pasta do motor Privacy160 (onde esta o chrome.exe
+     que o Studio abre).
+
+  9. Abra perfil Avancado e teste o site do hasCDP.
+
+Se o .bat disser que nao achou Python ou ninja
+  Use o mesmo terminal / ambiente que voce ja usa para
+  compilar o Privacy160 (com depot_tools no PATH) e rode
+  o .bat de dentro desse terminal:
+
+      cd caminho\meu-navegador-studio\scripts
+      COMPILAR-MASCARA-CDP.bat
+
+Nao e so "um arquivo magico" sem Chromium
+  Ninguem (nem Dolphin) muda hasCDP sem recompilar o motor
+  ou um cliente CDP especial. O .bat so automatiza o trabalho
+  chato: patch + ninja. A copia final do DLL ainda e sua.

@@ -31,7 +31,16 @@ CDP continua existindo (portas, `Page.*`, `Target.*`, etc.). O que some é o com
 
 **Isto não é o script de `content.dll` (geo).** O geo patch só relinka `content.dll`. Aqui o objeto é V8 inspector → precisa rebuild do alvo que contém esses `.cc`.
 
-## Passo a passo (Windows, árvore Chromium 160 / Privacy160)
+## Jeito fácil (recomendado)
+
+No Windows, dois cliques em:
+
+`scripts/COMPILAR-MASCARA-CDP.bat`
+
+Ele pergunta a pasta do Chromium (`SRC`) e a pasta `out`, aplica o patch e roda o ninja.  
+Leia também: `entregas/LEIA-ME-MASCARA-CDP.txt`.
+
+## Passo a passo manual (Windows, árvore Chromium 160 / Privacy160)
 
 Pré-requisitos: mesma toolchain que você já usa para Privacy160 (`depot_tools`, GN out homologado, Ninja).
 
