@@ -559,7 +559,12 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
     ? predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
     : o.privacidade ?? 'anonimo'
   const escolherPrivacidade = (id: string) => {
-    if(id==='pool-auto'||id==='pool-manual'){muda({catalog:id==='pool-auto'?{mode:'auto',source:'expanded'}:{mode:'manual',id:'',source:'expanded'}});return;}
+    if(id==='pool-auto'||id==='pool-manual'){
+      muda({catalog:id==='pool-auto'?{mode:'auto',source:'expanded'}:{mode:'manual',id:'',source:'expanded'},
+        ...(id==='pool-auto'?{quantidade:10,site:o.site?.trim()||'https://pixelscan.net/fingerprint-check',
+          abrirAoCriar:true,manterAtivas:true}:{})});
+      return;
+    }
     privacidadeAlterada.current = true
     const p = predefinicoes.find(item => item.id === id)
     if (p) muda({ privacidade:'personalizada', ajustesPrivacidade: {...p.ajustes} })
