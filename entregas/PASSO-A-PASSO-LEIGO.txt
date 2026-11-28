@@ -1,0 +1,160 @@
+PASSO A PASSO (LEIGO) — mascara CDP no motor
+============================================
+
+IMPORTANTE
+  Eu (o agente) estou num Linux na nuvem. A compilacao do Chromium
+  so roda NO SEU WINDOWS, na maquina onde esta o codigo-fonte.
+  Este arquivo e o roteiro pra voce seguir la (sozinho ou com o Codex,
+  falando a verdade: "aplicar mascara CDP no V8 e recompilar").
+
+
+============================================================
+PARTE 0 — Voce tem o que precisa?
+============================================================
+
+Abra o Explorador de Arquivos e procure uma pasta que tenha DENTRO:
+  - uma pasta chamada "v8"
+  - uma pasta chamada "out"
+
+Exemplo tipico:
+  D:\chromium\src
+  D:\chromium\src\v8
+  D:\chromium\src\out\Privacy160
+
+SE VOCE NAO ACHAR ESSA PASTA:
+  Pare. Sem o source do Chromium 160 nao da para aplicar este patch.
+  Ai o proximo passo e achar/restaurar a arvore que voce ja usou
+  para compilar o Privacy160 (nao e instalar Chrome da Google).
+
+SE ACHOU: anote os dois caminhos em um bloco de notas:
+  SRC = (ex) D:\chromium\src
+  OUT = (ex) D:\chromium\src\out\Privacy160
+
+
+============================================================
+PARTE 1 — Preparar a pasta do pacote
+============================================================
+
+1. Baixe o arquivo:
+     Meu-Navegador-Studio-patch-cdp-runtime.zip
+
+2. Clique com o botao direito > Extrair Tudo
+   para uma pasta simples, por exemplo:
+     C:\Users\SEU_USUARIO\Desktop\COMPILATION
+
+3. Abra essa pasta. Tem que aparecer pelo menos:
+     COMPILAR-MASCARA-CDP.bat
+     aplicar-patch-cdp-runtime.py
+     chromium160-cdp-runtime-enable.patch
+
+   (Se faltou algum, extraia de novo o zip completo.)
+
+
+============================================================
+PARTE 2 — Abrir o terminal CERTO
+============================================================
+
+NAO use so o Prompt de Comando vazio se o ninja nao funcionar.
+
+Use o MESMO jeito que voce ja usou para compilar o Privacy160:
+  - terminal com depot_tools no PATH, ou
+  - o atalho/Developer prompt que voce ja usava
+
+No terminal, digite (ajuste o caminho se sua pasta for outra):
+
+  cd /d %USERPROFILE%\Desktop\COMPILATION
+
+Confira se o Python responde:
+
+  python --version
+
+Tem que mostrar algo como Python 3.x.
+Se der erro, instale Python do python.org e marque
+"Add python.exe to PATH", feche e abra o terminal de novo.
+
+
+============================================================
+PARTE 3 — Rodar o .bat
+============================================================
+
+Ainda no terminal:
+
+  COMPILAR-MASCARA-CDP.bat
+
+O que ele vai pedir:
+
+  SRC>   cole o caminho que voce anotou (ex: D:\chromium\src)
+         e aperte Enter
+
+  OUT>   se a pasta for ...\out\Privacy160, so aperte Enter
+         senao cole o caminho certo e Enter
+
+  Escolha 1/2/3>
+         digite 1 e Enter   (tenta v8)
+         se der erro de alvo, rode de novo e escolha 2 (chrome)
+
+  Confirma? (S/N)>
+         digite S e Enter
+
+Espere. Pode demorar (minutos a bastante tempo, conforme o PC).
+Nao feche a janela.
+
+
+============================================================
+PARTE 4 — Copiar a DLL pro motor do Studio
+============================================================
+
+1. Feche o Meu Navegador Studio por completo.
+
+2. No final o .bat mostra "ACHEI: ...\v8.dll" ou "...\chrome.dll".
+   Anote esse caminho.
+
+3. Abra a pasta do motor do Studio. Em geral e algo assim:
+
+     %LOCALAPPDATA%\Meu Navegador Studio\managed-engines\
+
+   No Explorador, cole na barra de endereco:
+     %LOCALAPPDATA%\Meu Navegador Studio\managed-engines
+
+   Entre na pasta que comeca com privacy160-...
+   (la deve ter chrome.exe)
+
+4. FACA UMA COPIA DE SEGURANCA antes:
+   - copie v8.dll (ou chrome.dll) para v8.dll.bak
+     (ou chrome.dll.bak)
+
+5. Copie o arquivo NOVO do OUT por cima do antigo
+   (mesmo nome: v8.dll ou chrome.dll).
+
+6. Abra o Studio > perfil AVANCADO > teste o site do hasCDP.
+
+
+============================================================
+PARTE 5 — Se travar, o que me mandar
+============================================================
+
+Copie e cole pra mim (ou pro Codex, com honestidade):
+
+  A) Resultado de:  dir %USERPROFILE%\Desktop\COMPILATION
+  B) O caminho SRC e OUT que voce usou
+  C) As ultimas 30 linhas da janela preta (erro)
+  D) Se existe:  %LOCALAPPDATA%\Meu Navegador Studio\managed-engines
+
+Com isso da para te orientar no proximo clique sem chute.
+
+
+============================================================
+O QUE PEDIR PRO CODEX (texto pronto, honesto)
+============================================================
+
+Cole isto pro Codex:
+
+  Me ajuda a EXECUTAR o pacote de mascara CDP do Meu Navegador Studio.
+  O .bat COMPILAR-MASCARA-CDP.bat aplica patch no V8 (hasCDP) e roda
+  ninja incremental — nao e build limpo do Chromium do zero.
+  Os arquivos estao em Desktop\COMPILATION (bat + py + patch juntos).
+  Meu SRC e:  _______________
+  Meu OUT e:  _______________
+  Quero: checar Python/ninja no PATH, rodar o .bat, e depois
+  copiar a DLL nova para managed-engines\privacy160-*\
+  sem alterar outras coisas do Studio.
