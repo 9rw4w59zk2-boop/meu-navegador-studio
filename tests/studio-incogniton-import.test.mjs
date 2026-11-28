@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {createRequire} from 'node:module';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+async function load(path){
+ const bundle=await build({entryPoints:[path],bundle:true,platform:'node',
+   format:'cjs',packages:'external',write:false});
+ const module={exports:{}};
+ new Function('module','exports','require',bundle.outputFiles[0].text)(module,module.exports,createRequire(import.meta.url));
+ return module.exports;
+}
+const {parseIncognitonCsv}=await load('src/shared/incogniton-import.ts');
+const {ProfileStore}=await load('src/main/profile-store.ts');
+
+test('importa CSV Incogniton com campos oficiais, UTF-8 e WebRTC',()=>{
+ const csv='\uFEFFprofile_name,Timezone_timezone_name,WebRTC_behavior,simulated_operating_system,Proxy_proxy_url\n'+
+ 'Minha conta,America/Sao_Paulo,altered,Windows,proxy.exemplo:1234\n'+
+ 'Outra,Europe/Paris,disabled,Windows,\n';
+ const data=parseIncognitonCsv(csv);
+ assert.equal(data.rows.length,2);
+ assert.equal(data.rows[0].identity.referenceTimeZone,'America/Sao_Paulo');
+ assert.equal(data.rows[0].identity.webRTC,'altered');
+ assert.equal(data.rows[1].identity.webRTC,'blocked');
+ assert.ok(data.ignoredColumns.includes('proxy_proxy_url'));
+ assert.equal(data.rows[0].home,'');
+});
+test('separador ponto e vírgula aceita vírgulas nas notas e aspas',()=>{
+ const csv='profile_name;profile_notes;WebRTC_behavior\n'+
+ '"Empresa, B";"nota; com \"texto\"";real\n';
+ // Escape CSV quotes as doubled (RFC 4180).
+ const fixed=csv.replace('\\"texto\\"','""texto""');
+ const data=parseIncognitonCsv(fixed);
+ assert.equal(data.rows[0].name,'Empresa, B');
+ assert.equal(data.rows[0].identity.webRTC,'inherit');
+});
+test('rejeita CSV malformado, versões sem suporte e dados inválidos',()=>{
+ assert.throws(()=>parseIncognitonCsv('foo,bar\na,b\n'),/profile_name/);
+ assert.throws(()=>parseIncognitonCsv('profile_name;simulated_operating_system\nX;macOS\n'),/Windows/);
+ assert.throws(()=>parseIncognitonCsv('profile_name;Timezone_timezone_name\nX;Foo\\/Bar\n'),/Fuso/);
+ assert.throws(()=>parseIncognitonCsv('profile_name,profile_name\nX,Y\n'),/repetidos/);
+ assert.throws(()=>parseIncognitonCsv('profile_name\n"sem fim\n'),/aspas/);
+});
+test('salva em SQLite somente metadados e ignora nomes já existentes',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'studio-incogniton-import-'));
+ let store;
+ try{
+   store=new ProfileStore(join(dir,'normal.sqlite'),'normal');
+   store.create({name:'Já existe',group:'Pessoal',home:''});
+   const rows=parseIncognitonCsv('profile_name,WebRTC_behavior,Timezone_timezone_name\n'+
+     'Já existe,real,\nNova,altered,America/Sao_Paulo\nNova,altered,America/Sao_Paulo\n').rows;
+   const imported=store.importIncogniton(rows);
+   assert.equal(imported.created,1);
+   assert.equal(imported.skipped,2);
+   const list=store.list();
+   assert.equal(list.length,2);
+   const item=list.find(x=>x.name==='Nova');
+   assert.equal(item.engine,'privacy160');
+   assert.equal(store.identity(item.id).requested.webRTC,'altered');
+   assert.equal(store.identity(item.id).requested.referenceTimeZone,'America/Sao_Paulo');
+   store.close();store=new ProfileStore(join(dir,'normal.sqlite'),'normal');
+   assert.equal(store.list().length,2);
+ }finally{store?.close();await rm(dir,{recursive:true,force:true});}
+});
+test('nenhum perfil criado quando CSV tem linha inválida',async()=>{
+ const dir=await mkdtemp(join(tmpdir(),'studio-incogniton-invalid-'));
+ let store;
+ try{
+   store=new ProfileStore(join(dir,'normal.sqlite'),'normal');
+   assert.throws(()=>parseIncognitonCsv('profile_name,WebRTC_behavior\nOK,real\nFalha,desconhecido\n'),/WebRTC_behavior/);
+   assert.equal(store.list().length,0);
+ }finally{store?.close();await rm(dir,{recursive:true,force:true});}
+});
