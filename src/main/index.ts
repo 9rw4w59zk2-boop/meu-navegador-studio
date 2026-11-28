@@ -138,6 +138,8 @@ async function start() {
     const profiles=target.list().filter(p=>!!p.catalogReference);
     const records=await Promise.all(profiles.map(async p=>{
       const requested=target.identity(p.id).requested;
+      const savedPolicy=auditIdentityPolicy(requested);
+      const launch=manager?manager.launchPolicyAudit(p.id):{status:'unavailable' as const,switches:[]};
       let observed:(WebGLNativeProbe&{[key:string]:unknown})|null=null,observationStatus='perfil não medido';
       if(manager){
         try{
@@ -174,7 +176,7 @@ async function start() {
           }
         }catch{observationStatus='leitura indisponível no perfil aberto';}
       }
-      return {profileId:p.id,name:p.name,fingerprint:p.catalogReference!,requested:{
+      return {profileId:p.id,name:p.name,fingerprint:p.catalogReference!,savedPolicy,launch,requested:{
         hardware:requested.mode==='manual'?requested.hardware:null,
         display:requested.mode==='manual'?requested.display:null,
         languages:requested.mode==='manual'?requested.languages:[],
@@ -191,7 +193,7 @@ async function start() {
     if(!decision.filePath.toLowerCase().endsWith('.json'))throw Error('Use arquivo JSON.');
     await writeFile(decision.filePath,JSON.stringify({
       schema:'studio-fingerprint-trial-v2',workspace,measuredAt:new Date().toISOString(),
-      note:'Aprovado apenas significa concordância dos metadados declarados WebGL 1/2, não valida o IPhey, Pixelscan ou a GPU física.',
+      note:'Inclui politicas salvas, argumentos de politica capturados no spawn e leitura JS quando disponivel. Nao comprova propriedades inacessiveis nem explica IPhey/Pixelscan.',
       ...(assessment?{validation:assessment.status,summary:assessment.summary}:{}),
       profiles:assessment?assessment.profiles:records
     },null,2)+'\n',{flag:'wx',mode:0o600});
