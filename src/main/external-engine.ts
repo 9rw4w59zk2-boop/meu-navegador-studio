@@ -113,6 +113,7 @@ export class ExternalEngine {
   private readonly launchedExecutable=new WeakMap<BrowserContext,string>();
   private readonly launchedProcess=new WeakMap<BrowserContext,ChildProcess>();
   private readonly connectedBrowser=new WeakMap<BrowserContext,Browser>();
+  private readonly launchAuditByContext=new WeakMap<BrowserContext,string[]>();
   private versionFile?:{stamp:string;version:Promise<string|null>};
   private async checkStorage(id:string, identity:IdentitySettings) {
     await verifyBundledRuntime(this.executable);
@@ -159,6 +160,14 @@ export class ExternalEngine {
       open: !!entry, graphicsAtStartup:entry?.graphicsAtStartup, launchMode:entry?.mode, regionCountry:entry?.regionCountry, engineVersion: entry?.version, problem };
   }
   clearError(id: string) { this.errors.delete(id); }
+  // Read-only inventory of policy switches actually passed to the navigation process.
+  // Never export proxy credentials, paths, tokens, extensions or arbitrary launch flags.
+  launchPolicyAudit(input:unknown):{status:'not-running'|'unavailable'|'captured';switches:string[]}{
+    const id=profileId(input),entry=this.running.get(id);
+    if(!entry || entry.mode!=='laboratory')return {status:'not-running',switches:[]};
+    const switches=entry.context && this.launchAuditByContext.get(entry.context);
+    return switches?{status:'captured',switches:[...switches]}:{status:'unavailable',switches:[]};
+  }
   async automationContext(input:unknown):Promise<BrowserContext>{
     const id=profileId(input);
     this.store.get(id);
@@ -320,6 +329,11 @@ export class ExternalEngine {
     const launchArgs=[...args,...backgroundArgs,...linuxArgs,
       '--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','about:blank'];
     const child=spawn(checkedBinary,launchArgs,{env,stdio:'ignore',windowsHide:false});
+    const policyNames=new Set(['--gp-private-hardware','--gp-utc','--disable-webgl2',
+      '--gp-block-canvas-readback','--enable-features','--disable-features',
+      '--gp-canvas-noise-seed','--webrtc-ip-handling-policy','--lang','--accept-lang',
+      '--force-device-scale-factor','--window-size','--use-screen-work-area']);
+    const policySwitches=launchArgs.filter(arg=>policyNames.has(arg.split('=')[0]));
     try{
       const deadline=Date.now()+120000;
       const endpoint=await waitForProfileEndpoint(endpointFile,previous,child,deadline);
@@ -328,6 +342,7 @@ export class ExternalEngine {
       // Playwright context with viewport/screen (DeviceMetricsOverride crash).
       const context=browser.contexts()[0]??await browser.newContext({viewport:null});
       this.launchedExecutable.set(context,canonical(checkedBinary));
+      this.launchAuditByContext.set(context,policySwitches);
       this.launchedProcess.set(context,child);
       this.connectedBrowser.set(context,browser);
       const stop=()=>{
