@@ -12,7 +12,7 @@ import { rm } from 'node:fs/promises';
 import { ExternalEngine } from './external-engine';
 import { log } from './log';
 import { ProxyManager, endpointOf } from './proxy-manager';
-import { promptCredentials, seal } from './proxy-credentials';
+import { promptCredentials, seal, unseal } from './proxy-credentials';
 import { IdentityManager } from './identity-manager';
 import {applyCatalogWindow,applyPoolHardware} from '../shared/fingerprint-pool';
 import {applyNormalCatalogGraphics} from '../shared/normal-catalog-graphics';
@@ -42,6 +42,15 @@ export class ProfileManager {
     const views = this.proxies.views();
     return this.store.list().map(p => ({ ...p, ...(p.engine === 'privacy160' ? this.external.view(p.id) :
       { open: this.windows.has(p.id), state: this.windows.get(p.id)?.state ?? 'closed' }), proxy: views.get(p.id) ?? null }));
+  }
+
+  /** Credentials are returned only after an explicit click in the local UI.
+   * Never include them in profile:list, logs, diagnostic export or persisted UI state. */
+  async revealProxyCredentials(input:unknown){
+    const profile=this.available(input);
+    const saved=this.store.readProxy(profile.id);
+    if(!saved?.endpoint || !saved.secret)return null;
+    return unseal(saved.secret);
   }
 
   setRotationOrigin(input:unknown,value:unknown) {
