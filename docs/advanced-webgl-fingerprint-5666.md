@@ -9,3 +9,24 @@ Na abertura rápida do Avançado, que antes não validava os rótulos, agora se 
 Não altera os arquivos originais das fingerprints, a GPU física, o WebGPU, Playwright/CDP, políticas de automação ou a instalação principal. Se a verificação falhar, o problema ainda exige investigação nativa em Windows; não considere a execução homologada só pelos testes de módulo.
 
 Para homologar: em laboratório isolado, conferir a identidade salva por perfil, rodar dez perfis e observar WebGL 1/2, verificando qual registro corresponde a cada UUID. Depois realizar testes de site separadamente.
+
+## Relatório JSON de homologação dos dez perfis
+
+No Modo Avançado, abra os dez perfis e use a ação existente **Exportar teste de fingerprints**.
+A exportação `studio-fingerprint-trial-v2` traz `profileId` (UUID), referência da
+fingerprint, identidade solicitada, metadados lidos pelo navegador em WebGL 1/2
+e os campos `status`/`issues` por perfil.
+
+O campo `validation: "pass"` exige **exatamente dez perfis exportados**,
+dez UUIDs distintos, dez referências de fingerprint distintas, WebGL 1 e 2
+disponíveis em todos e correspondência exata de Vendor/Renderer e dos dois
+rótulos unmasked. A ausência de leitura é falha, nunca sucesso. O relatório
+também é salvo quando falha, para possibilitar o diagnóstico. A exportação
+não valida automação nem faz alegações sobre GPU física/WebGPU.
+
+Antes de homologar no Windows, executar:
+`npm run typecheck`,
+`node --test tests/studio-advanced-webgl-verification.test.mjs tests/studio-advanced-webgl-report.test.mjs tests/studio-5666-advanced-ten.test.mjs`
+e `npm run build`. Em seguida medir o lote de dez no Chromium 160 aprovado,
+sem instalar nada no computador de uso principal. A branch não deve ser
+publicada enquanto não houver um JSON real com `validation: "pass"`.
