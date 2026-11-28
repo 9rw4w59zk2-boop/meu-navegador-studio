@@ -263,6 +263,7 @@ export class ProfileManager {
         try {
           const result = await this.external.testProxy(id);
           this.proxies.status(id);
+          this.proxies.markTest(id,true);
           return result;
         } catch (error) {
           this.proxies.status(id, error instanceof Error ? error.message : 'Falha de proxy.');
