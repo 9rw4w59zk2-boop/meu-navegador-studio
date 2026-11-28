@@ -126,7 +126,7 @@ try{
     await page.getByLabel(/^Família sans-serif/).selectOption('Segoe UI');
     await page.getByLabel(/^Tamanho inicial da janela/).fill('1024x680');
     await page.getByLabel(/^MAC de referência/).fill('02:00:00:00:00:ab');
-    await page.getByLabel(/^Nome de referência/).fill('studio-qa');
+    await page.getByLabel('Prefixo de mídia (após permissão)',{exact:true}).fill('studio-qa');
     await page.getByLabel(/^Client Rects/).selectOption('noise');
     await page.getByLabel(/^WebRTC/).selectOption('blocked');
     await page.getByLabel(/^Acesso de sites à rede local/).selectOption('block');

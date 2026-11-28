@@ -61,6 +61,24 @@ test('Windows close coalesces concurrent requests and accepts a confirmed proces
   assert.equal(exits,1);
 });
 
+test('abertura normal com progresso ainda exige janela confirmada e limita a repetição', {skip:process.platform!=='win32'}, async()=>{
+  for(const sequence of [[8,0],[8,8],[5]]){
+    const codes=[...sequence];
+    const child=Object.assign(new EventEmitter(),{pid:42});
+    const {normalBrowser}=await load('src/main/normal-browser.ts',{
+      'node:child_process':{spawn:()=>child,execFile:(_file,_args,_opts,cb)=>{
+        assert.ok(codes.length,'tentativa excedente');
+        const code=codes.shift();
+        cb(code?Object.assign(Error('janela pendente'),{code}):null,'','');
+      }}
+    });
+    const browser=normalBrowser(process.execPath,[],process.env,()=>{});
+    if(sequence.at(-1)===0)await browser.ready();
+    else await assert.rejects(browser.ready(),/não apresentou uma janela/);
+    assert.equal(codes.length,0);
+  }
+});
+
 test('abertura aceita somente o registro novo e completo do próprio perfil',async()=>{
   const id='/devtools/browser/01234567-89ab-cdef-0123-456789abcdef';
   const prior='5001\n'+id;

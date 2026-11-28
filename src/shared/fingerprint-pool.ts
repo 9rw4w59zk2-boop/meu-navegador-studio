@@ -192,12 +192,14 @@ export function applyCatalogWindow(base:IdentitySettings,size:string):IdentitySe
 export function applyPoolHardware(base:IdentitySettings,selected:PoolHardware,native:PoolHardware):IdentitySettings{
   const manual=base.mode==='manual'?base:undefined;
   const size=selected.width+'x'+selected.height,layout=manual?.display;
-  if(layout && (layout.screen==='workArea'||layout.scale||layout.layout&&layout.layout.screen!==size))
+  // CPU/RAM-only references carry the measured monitor dimensions as context.
+  // A display conflict matters only when the reference requests a resize.
+  const resize=selected.width!==native.width||selected.height!==native.height;
+  if(resize && layout && (layout.screen==='workArea'||layout.scale||layout.layout&&layout.layout.screen!==size))
     throw Error('A configuração de tela escolhida diverge da referência.');
   // Catalog selection owns CPU/RAM. Privacy presets (including "restricted")
   // must not block the fingerprint the user asked the batch to apply.
   const hardware={cpu:selected.cpu,memory:selected.ram};
-  const resize=selected.width!==native.width||selected.height!==native.height;
   if(resize&&layout?.size)throw Error('A referência exige outra configuração de janela.');
   const display=layout??(resize?{screen:'layout' as const,layout:{screen:size,viewport:size},scale:null,size:null}:undefined);
   // The reference is recorded separately. Applying hardware must not grant

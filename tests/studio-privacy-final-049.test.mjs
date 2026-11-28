@@ -11,15 +11,18 @@ test('media labels consistent, empty until permission; deviceId unchanged',async
  const {installMediaDeviceLabelAlias}=await load('src/shared/media-label-runtime.ts');
  const prev=[globalThis.MediaDeviceInfo,globalThis.MediaStreamTrack];
  class Device{constructor(kind,text,id){this.kind=kind;this.text=text;this.deviceId=id;this.groupId='g';}
-   get label(){return this.text;}}
+   get label(){return this.text;}
+   toJSON(){return {kind:this.kind,deviceId:this.deviceId,groupId:this.groupId,label:this.text};}}
  class Track{constructor(kind,text,id){this.kind=kind;this.text=text;this.id=id;}
    get label(){return this.text;}getSettings(){return {deviceId:this.id}}}
  try{
   globalThis.MediaDeviceInfo=Device;globalThis.MediaStreamTrack=Track;
   installMediaDeviceLabelAlias('STUDIO-PC');
-  assert.equal(new Device('videoinput','','cam1').label,'');
+  const hidden=new Device('videoinput','','cam1');
+  assert.equal(hidden.label,'');assert.equal(hidden.toJSON().label,'');
   const d=new Device('videoinput','Webcam','cam1');
   assert.match(d.label,/STUDIO-PC Camera /);
+  assert.deepEqual(d.toJSON(),{kind:'videoinput',deviceId:'cam1',groupId:'g',label:d.label});
   assert.equal(new Track('video','Webcam','cam1').label,d.label);
   assert.equal(d.deviceId,'cam1');assert.equal(d.groupId,'g');
  }finally{globalThis.MediaDeviceInfo=prev[0];globalThis.MediaStreamTrack=prev[1];}

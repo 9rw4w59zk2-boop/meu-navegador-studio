@@ -100,7 +100,8 @@ export function normalBrowser(binary:string,args:string[],env:NodeJS.ProcessEnv,
       try{
         try{await command('ready');}
         catch(error){
-          if(!retryWindow || ended || Number((error as NodeJS.ErrnoException).code)!==5)throw error;
+          const status=Number((error as NodeJS.ErrnoException).code);
+          if(ended || !(status===8 || (retryWindow && status===5)))throw error;
           await command('ready');
         }
       }
@@ -110,7 +111,7 @@ export function normalBrowser(binary:string,args:string[],env:NodeJS.ProcessEnv,
           const status='0x'+(proc.exitCode>>>0).toString(16).padStart(8,'0');
           throw Error('Abertura normal: o Chromium encerrou antes de confirmar a janela ('+status+(fatalSite?', '+fatalSite:'')+').');
         }
-        throw Error('Abertura normal: '+(Number(code)===5?'o processo não apresentou uma janela no prazo.':
+        throw Error('Abertura normal: '+([5,8].includes(Number(code))?'o processo não apresentou uma janela no prazo.':
           ended?'o processo encerrou antes de abrir a janela (saída '+String(proc.exitCode??'indisponível')+').':'o Windows não confirmou a janela do executável (código '+String(code??'indisponível')+').'));
       }
     },

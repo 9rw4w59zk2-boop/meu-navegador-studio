@@ -24,6 +24,16 @@ export function installMediaDeviceLabelAlias(alias:string):void {
           const real=read.call(this) as string;
           return real&&this.deviceId?label(this.kind,this.deviceId):real;
         }});
+        // Chromium serializes its internal label without calling the JS getter.
+        const descriptor=Object.getOwnPropertyDescriptor(proto,'toJSON');
+        if(descriptor?.configurable && typeof descriptor.value==='function'){
+          const serialize=descriptor.value;
+          Object.defineProperty(proto,'toJSON',{...descriptor,value:function(this:MediaDeviceInfo){
+            const result=serialize.call(this);
+            if(result.label && result.deviceId)result.label=label(result.kind,result.deviceId);
+            return result;
+          }});
+        }
       }catch{}
     }
   }

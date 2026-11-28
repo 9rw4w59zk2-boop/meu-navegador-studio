@@ -158,6 +158,15 @@ try{
     report.windowsEnd=nativeEnd;
     assert.deepEqual(nativeEnd.filter(p=>p.window).map(p=>p.pid).sort(),nativeStart.map(p=>p.pid).sort());
     report.ipConfirmed=afterNormal.ipConfirmed;
+    await page.evaluate(()=>window.desktop.advanced.call('encerrarTodos',[]));
+    assert.equal((await record()).advanced,0);
+    let remaining=await windowsBrowsers(catalog);
+    const stopDeadline=Date.now()+15000;
+    while(remaining.length && Date.now()<stopDeadline){
+      await wait(250);
+      remaining=await windowsBrowsers(catalog);
+    }
+    assert.equal(remaining.length,0,'Ainda há processos principais do lote no Windows.');
     report.success=true;
     }finally{
       if(!report.success) report.windowsAtFailure=await windowsBrowsers(catalog).catch(()=>null);

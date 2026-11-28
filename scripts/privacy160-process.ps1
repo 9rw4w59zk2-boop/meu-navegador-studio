@@ -44,6 +44,7 @@ if ($Action -eq 'network') {
   exit 0
 }
 $deadline = [DateTime]::UtcNow.AddSeconds(12)
+$initialCpu = $browser.TotalProcessorTime
 $requested = @{}
 while ([DateTime]::UtcNow -lt $deadline) {
   $browser.Refresh()
@@ -62,5 +63,13 @@ if ($Action -eq 'close' -and $requested.Count -gt 0) {
   if ($browser.HasExited) { exit 0 }
   if ($browser.MainWindowHandle -eq [IntPtr]::Zero) { exit 7 }
   exit 6
+}
+# Distinguish a live browser doing startup work from one that made no progress.
+# This is a request for one more window check, never proof of readiness.
+if ($Action -eq 'ready') {
+  $browser.Refresh()
+  if ($browser.HasExited) { exit 4 }
+  if ($browser.MainWindowHandle -ne [IntPtr]::Zero) { exit 0 }
+  if ($browser.TotalProcessorTime -gt $initialCpu) { exit 8 }
 }
 exit 5

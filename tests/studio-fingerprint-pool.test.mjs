@@ -55,6 +55,21 @@ test('adaptação no 160 usa limites internos e conserva escolhas explícitas de
   const different={...sample,cpu:32,ram:32,width:3440,height:1440};
   assert.ok(lib.assessEntry(row,different,false).length);assert.deepEqual(lib.assessEntry(row,different,true),[]);
 });
+test('referência de CPU/RAM conserva a tela manual durante a criação automática',()=>{
+  const native={cpu:16,ram:16,width:2560,height:1440};
+  const hardware={...native,cpu:4,ram:8};
+  for(const display of [
+    {screen:'layout',layout:{screen:'1920x1080',viewport:'1280x720'},scale:null,size:null},
+    {screen:'workArea',scale:null,size:null},
+    {screen:'monitor',scale:1.25,size:null},
+  ]){
+    const base={version:1,mode:'manual',webRTC:'inherit',languages:[],referenceTimeZone:null,display};
+    const saved=lib.applyPoolHardware(base,hardware,native);
+    assert.deepEqual(saved.display,display);
+    assert.deepEqual(saved.hardware,{cpu:4,memory:8});
+    assert.throws(()=>lib.applyPoolHardware(base,{...hardware,width:1600},native),/diverge/);
+  }
+});
 test('seleção manual e lote de referências elegíveis sem repetição; nada é reservado se o lote não couber',()=>{
   const pool={eligible:Array.from({length:15},(_,i)=>({id:'id'+i,configuration:'caps-'+i}))};
   const selected=lib.selectEntries(pool,{mode:'auto'},10);assert.equal(new Set(selected).size,10);

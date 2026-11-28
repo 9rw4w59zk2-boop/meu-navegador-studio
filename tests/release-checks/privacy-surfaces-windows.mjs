@@ -61,7 +61,9 @@ async function measure() {
   const gpu=await limit(navigator.gpu?.requestAdapter(),'WebGPU');
   return {canvasChanged:changed,glRead,glExport,metadata,graphicsInfo,audio,audioRamp,localFont,adapter:!!gpu,
     gpuInfo:gpu?Object.fromEntries(['vendor','architecture','device','description'].map(k=>[k,!!gpu.info?.[k]])):null,
-    devices:devices.map(d=>d.kind)};
+    devices:devices.map(d=>d.kind),
+    labeled:devices.filter(d=>d.label).length,
+    aliased:devices.filter(d=>d.label.startsWith('QA ') && d.toJSON().label===d.label).length};
 }
 
 const receipts=new Map();
@@ -77,7 +79,7 @@ const server=createServer(async(req,res)=>{
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const url='http://127.0.0.1:'+server.address().port;
 // Seed consent only on the disposable local test origin to observe enumeration
-// after permission. Never request a stream or enumerate device labels.
+// after permission. Return counts only, without recording device labels.
 async function syntheticConsent(catalog,mode,id) {
   const dir=join(mode==='normal'?catalog:join(catalog,'workspaces','advanced'),'chromium160-profiles',id,'Default');
   await mkdir(dir,{recursive:true});
@@ -95,7 +97,7 @@ try {
     for(const mode of ['normal','advanced']){
       for(const variant of ['native','protected','blockAudio']){
         const idSettings=variant==='native'?{version:1,mode:'automatic'}:{version:1,mode:'manual',languages:[],webRTC:'inherit',referenceTimeZone:null,
-          ...(variant==='blockAudio'?{restrictions:['offlineAudio']}:{noise:['canvas','audio','webglExport'],individualNoise:['canvas','audio'],graphics:'reduced',fonts:'reduced',maskWebgl:true,virtualCameras:2,virtualAudio:{inputs:2,outputs:2}})};
+          ...(variant==='blockAudio'?{restrictions:['offlineAudio']}:{noise:['canvas','audio','webglExport'],individualNoise:['canvas','audio'],graphics:'reduced',fonts:'reduced',maskWebgl:true,deviceName:'QA',virtualCameras:2,virtualAudio:{inputs:2,outputs:2}})};
         const path='/'+mode+'-'+variant;
         let id;
         try{
@@ -131,6 +133,8 @@ try {
             assert.ok(result.canvasChanged>0 && result.glRead>0);
             assert.ok(result.glExport>0);
             assert.equal(result.adapter,true);
+            assert.ok(result.labeled>0);
+            assert.equal(result.aliased,result.labeled);
             for(const kind of ['videoinput','audioinput','audiooutput'])
               assert.equal(result.devices.filter(device=>device===kind).length,2,kind);
             if(receipts.get('/'+mode+'-native').localFont)assert.equal(result.localFont,false);
