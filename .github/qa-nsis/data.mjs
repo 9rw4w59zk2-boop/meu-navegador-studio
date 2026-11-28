@@ -17,7 +17,8 @@ const exec=promisify(execFile);
 const exe=process.env.QA_EXE, catalog=join(process.env.LOCALAPPDATA,'Meu Navegador Studio');
 const rc='0.4.10-rc.1',upgrade=process.env.QA_SCENARIO==='atualizacao';
 const engine=JSON.parse(await readFile('resources/engine-packages/bundled.json'))[0];
-const chrome=join(catalog,'managed-engines',engine,'chrome.exe');
+const releases=JSON.parse(await readFile('resources/engine-packages/privacy160-releases.json'));
+let chrome;
 const marker=randomUUID(),presetId=randomUUID();
 const setup='Meu-Navegador-Studio-Setup-'+rc+'.exe';
 const allowed=new Set(['latest.yml',setup,setup+'.blockmap']);
@@ -43,6 +44,13 @@ async function launch(version){
   await page.getByRole('navigation',{name:'Navegação principal'}).waitFor({timeout:120000});
   const actual=await app.evaluate(({app})=>({version:app.getVersion(),catalog:app.getPath('userData')}));
   assert.equal(actual.version,version);
+  const [installed]=JSON.parse(await readFile(join(exe,'..','resources','app','resources','engine-packages','bundled.json')));
+  const release=releases.find(item=>item.id===installed);
+  assert.ok(release,'Motor instalado fora do manifesto');
+  if(version===rc)assert.equal(installed,engine);
+  chrome=join(catalog,'managed-engines',installed,'chrome.exe');
+  assert.equal(await digest(join(chrome,'..','content.dll')),release.files['content.dll']);
+  console.log('Motor instalado e content.dll verificados:',installed);
   assert.equal(actual.catalog.toLowerCase(),catalog.toLowerCase());
 }
 async function stop(){if(app){await app.close();app=undefined;}}
@@ -100,7 +108,7 @@ try{
     assert.equal(state.status,'available');assert.equal(state.next,rc);
     assert.equal((await studio('updateDownload')).status,'ready');
     const file=await app.evaluate(()=>process.mainModule.require('electron-updater').autoUpdater.downloadedUpdateHelper.file);
-    assert.equal(await digest(file),'eebb2ddbcbc83d0b84edba7ccfd7444ac59d5fd9bff7f0aec1c766396be795e1');
+    assert.equal(await digest(file),process.env.QA_SETUP_SHA??'eebb2ddbcbc83d0b84edba7ccfd7444ac59d5fd9bff7f0aec1c766396be795e1');
     const closed=once(app,'close',{signal:AbortSignal.timeout(180000)});
     const result=await studio('updateInstall');
     assert.equal(result.status,'installing');await closed;app=undefined;

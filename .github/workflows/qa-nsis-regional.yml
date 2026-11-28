@@ -1,0 +1,95 @@
+name: NSIS consolidado com motor regional
+on:
+  push:
+    branches: [integracao/nsis-regional-0410]
+permissions:
+  contents: read
+jobs:
+  pacote:
+    runs-on: windows-2022
+    timeout-minutes: 35
+    outputs:
+      sha: ${{ steps.hash.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restaurar o pacote aprovado e o auxiliar RTC da 0.4.9
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $file='Meu-Navegador-Studio-Setup-0.4.9.exe'
+          gh release download v0.4.9 -R $env:GITHUB_REPOSITORY -p $file -D $env:RUNNER_TEMP
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $old=Join-Path $env:RUNNER_TEMP $file
+          if ((Get-FileHash $old).Hash -ne '5cb5404d68025d85c441781d7ca6d83920a7acaa6f9b3f06a8402b260e9d0254'){throw 'SHA da base incorreto'}
+          $base=Join-Path $env:RUNNER_TEMP 'base'
+          7z x -t7z $old "-o$base" 'resources/bundled-engines/*.zip' 'resources/app/dist/rtc-lab.exe' -y
+          if ($LASTEXITCODE -gt 1){exit $LASTEXITCODE}
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item "$base/resources/app/dist/rtc-lab.exe" dist/
+          $packages=Join-Path $env:RUNNER_TEMP 'motores'
+          python .github/qa-nsis/regional/restore_engine.py "$base/resources/bundled-engines" "$packages"
+          if ($LASTEXITCODE){exit $LASTEXITCODE}
+          "STUDIO_ENGINE_PACKAGES=$packages" >> $env:GITHUB_ENV
+      - run: npm ci --no-audit --no-fund
+      - run: npm run package:studio
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - id: hash
+        shell: pwsh
+        run: |
+          $hash=(Get-FileHash (Get-Item release/studio/*Setup*.exe)).Hash.ToLowerInvariant()
+          "sha=$hash" >> $env:GITHUB_OUTPUT
+          "SHA-256 NSIS de QA: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nsis-regional
+          retention-days: 1
+          compression-level: 0
+          path: |
+            release/studio/*Setup*.exe
+            release/studio/*.blockmap
+            release/studio/latest.yml
+  windows:
+    needs: pacote
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [limpa, atualizacao]
+    env:
+      QA_SCENARIO: ${{ matrix.scenario }}
+      QA_SETUP_SHA: ${{ needs.pacote.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: nsis-regional
+          path: ${{ runner.temp }}/nsis-assets
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $env:QA_ASSETS=Join-Path $env:RUNNER_TEMP 'nsis-assets'
+          if ((Get-FileHash (Get-Item "$env:QA_ASSETS/*Setup*.exe")).Hash -ne $env:QA_SETUP_SHA){throw 'SHA da RC divergente'}
+          if ($env:QA_SCENARIO -eq 'atualizacao'){
+            $old='Meu-Navegador-Studio-Setup-0.4.9.exe'
+            gh release download v0.4.9 -R $env:GITHUB_REPOSITORY -p $old -D $env:QA_ASSETS
+            if ($LASTEXITCODE){exit $LASTEXITCODE}
+            if ((Get-FileHash "$env:QA_ASSETS/$old").Hash -ne '5cb5404d68025d85c441781d7ca6d83920a7acaa6f9b3f06a8402b260e9d0254'){throw 'SHA da base divergente'}
+          }
+          ./.github/qa-nsis/install.ps1
