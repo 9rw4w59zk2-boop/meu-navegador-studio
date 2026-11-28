@@ -333,7 +333,8 @@ export class ProfileStore {
     const validated=rows.map(row=>{
       const profile=settings({name:row.name,group:row.group,home:'',tags:''});
       const identity=validateIdentity(row.identity);
-      if(identity.mode!=='manual')throw Error('A importação exige identidade manual.');
+      // CSV rows with native defaults legitimately use automatic identity.
+
       return {profile,identity};
     });
     const known=new Set(this.db.prepare('SELECT name FROM profiles WHERE deleting=0').all()
