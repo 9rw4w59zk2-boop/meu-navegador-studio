@@ -1,0 +1,20 @@
+/* Bulk selection and consistent in-app deletion confirmation */
+.profile-bulk-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 14px;border:1px solid var(--border,#343646);border-radius:12px;background:var(--panel,#1b1c28);margin:12px 0}
+.profile-bulk-check{display:inline-flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.profile-bulk-check input,.registry tbody input[type="checkbox"]{accent-color:#8580ed;width:16px;height:16px;cursor:pointer}
+.profile-bulk-count{margin-left:auto;font-size:13px;opacity:.85}
+.profile-bulk-danger,.studio-delete-confirm{border:1px solid #e05265;background:#c43b4d;color:#fff;border-radius:9px;padding:9px 14px;font-weight:650;cursor:pointer}
+.profile-bulk-danger:disabled{opacity:.4;cursor:not-allowed}
+.registry tr.profile-row-selected{background:rgba(122,115,236,.09)}
+.studio-delete-backdrop{position:fixed;inset:0;z-index:10000;background:rgba(8,9,17,.74);display:flex;align-items:center;justify-content:center;padding:22px;backdrop-filter:blur(6px)}
+.studio-delete-dialog{max-width:470px;width:100%;box-sizing:border-box;padding:28px;background:#222433;color:#f3f3fb;border:1px solid #434358;border-radius:18px;box-shadow:0 24px 85px rgba(0,0,0,.48);font-family:inherit}
+.studio-delete-symbol{display:grid;place-items:center;width:44px;height:44px;background:#4d2938;color:#ff9ca9;border-radius:12px;font-size:26px;font-weight:bold;margin-bottom:18px}
+.studio-delete-dialog h2{margin:0 0 10px;font-size:21px;letter-spacing:-.3px}
+.studio-delete-dialog p{margin:0 0 18px;font-size:14px;line-height:1.65;color:#b9bac9}
+.studio-delete-summary{display:flex;flex-direction:column;gap:6px;background:#181a27;border:1px solid #3b3d51;border-radius:10px;padding:12px 14px;max-height:162px;overflow-y:auto;font-size:13px;margin-bottom:22px}
+.studio-delete-summary span{overflow-wrap:anywhere}
+.studio-delete-actions{display:flex;justify-content:flex-end;gap:10px}
+.studio-delete-actions button{border-radius:9px;padding:10px 15px;font:inherit;cursor:pointer}
+.studio-delete-actions button:first-child{background:#353749;color:#f5f5fc;border:1px solid #4c4e63}
+.studio-delete-actions .studio-delete-confirm{background:#c43b4d;color:white;border:1px solid #da5264;font-weight:650}
+.studio-delete-actions button:disabled{opacity:.6;cursor:wait}
