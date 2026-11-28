@@ -126,7 +126,12 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
   const usableDesktop=[m.ratio,...Object.values(native),m.workWidth,m.workHeight].every(v=>Number.isFinite(v)&&v>0)
     && m.workWidth>=640 && m.workHeight>=480;
   for(const [index,row] of rows.entries()){
-    const id='dolphin-'+String(index+1).padStart(4,'0');
+    // Catálogos filtrados mantêm o ID original, não a nova posição no JSON.
+    // O catálogo interno sem studioId continua numerado exatamente como antes.
+    const rawId=row && typeof row==='object' && !Array.isArray(row)
+      ? (row as Record<string,unknown>).studioId : undefined;
+    const id=typeof rawId==='string' && /^dolphin-\d{4,6}$/.test(rawId)
+      ? rawId : 'dolphin-'+String(index+1).padStart(4,'0');
     let windowSize:string|undefined,originalDifferences:string[]=[];
     const reasons:string[]=[];
     try{
