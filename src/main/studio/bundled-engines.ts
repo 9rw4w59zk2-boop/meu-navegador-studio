@@ -6,6 +6,10 @@ import {ManagedPackages} from '../managed-packages';
 
 export async function provisionEngines(userData:string, resources:string) {
   const assets = join(resources,'bundled-engines');
+  // App-only updates do not ship, install or replace Chromium binaries.
+  // The existing managed-engine folder belongs to the user's installation.
+  try { if (!(await lstat(assets)).isDirectory()) return; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code==='ENOENT') return; throw error; }
   for (const id of pinned) {
     const release = builds160.find(item => item.id === id);
     if (!release) throw Error('Motor incluído sem registro no catálogo.');
