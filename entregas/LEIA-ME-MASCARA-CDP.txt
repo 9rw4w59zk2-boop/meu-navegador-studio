@@ -1,51 +1,31 @@
-MASCARA CDP — Guia para leigo (Windows)
-=======================================
+MASCARA CDP — Guia simples (Windows)
+====================================
 
-O que isso resolve?
-  Sites que mostram hasCDP: true no modo Avançado.
+O que este pacote faz (com clareza)
+  Altera o Chromium (V8) e recompila para reduzir a deteccao
+  hasCDP em perfil Avancado com CDP ligado.
+  NAO e uma "compilacao original/limpa" do Chromium.
 
-O que voce precisa ter ANTES
-  A mesma maquina/pasta onde voce JA consegue compilar o Chromium 160
-  (Privacy160). Sem essa pasta de codigo-fonte, nao da para mascarar
-  o CDP — o vazamento esta dentro do motor, nao no Studio.
+Pasta no Desktop (jeito mais facil)
+  1. Descompacte o zip numa pasta, ex: Desktop\COMPILATION
+  2. Deixe ESTES arquivos NA MESMA pasta:
+       COMPILAR-MASCARA-CDP.bat
+       aplicar-patch-cdp-runtime.py
+       chromium160-cdp-runtime-enable.patch
+       (opcional) LEIA-ME-MASCARA-CDP.txt
+  3. Abra o terminal onde voce JA compila o Privacy160
+     (com Python + depot_tools / autoninja no PATH)
+  4. Rode:
+       cd %USERPROFILE%\Desktop\COMPILATION
+       COMPILAR-MASCARA-CDP.bat
+  5. Informe SRC (ex: D:\chromium\src) e OUT (Enter = out\Privacy160)
+  6. Escolha 1 (v8). Se falhar, rode de novo com 2 (chrome)
+  7. Feche o Studio, copie v8.dll ou chrome.dll novo para a pasta
+     do motor Privacy160, teste hasCDP no Avancado.
 
-Passo a passo (simples)
-  1. Baixe/descompacte o zip Meu-Navegador-Studio-patch-cdp-runtime.zip
-     (ou use o repo na branch cursor/patch-cdp-runtime-enable-0e73).
+O .bat ja aceita essa pasta flat. Nao precisa da arvore
+scripts\ + resources\native\ do Git.
 
-  2. Abra a pasta "scripts".
-
-  3. De dois cliques em:  COMPILAR-MASCARA-CDP.bat
-
-  4. Quando pedir, cole o caminho do Chromium, por exemplo:
-        D:\chromium\src
-     (tem que existir a pasta v8 dentro).
-
-  5. Quando pedir o OUT, Enter usa:
-        D:\chromium\src\out\Privacy160
-     (ou digite a pasta out que voce ja usa).
-
-  6. Escolha:
-        1 = v8     (tente primeiro)
-        2 = chrome (se o 1 falhar)
-
-  7. Espere a compilacao terminar.
-
-  8. Feche o Studio. Copie o v8.dll ou chrome.dll novo
-     para a pasta do motor Privacy160 (onde esta o chrome.exe
-     que o Studio abre).
-
-  9. Abra perfil Avancado e teste o site do hasCDP.
-
-Se o .bat disser que nao achou Python ou ninja
-  Use o mesmo terminal / ambiente que voce ja usa para
-  compilar o Privacy160 (com depot_tools no PATH) e rode
-  o .bat de dentro desse terminal:
-
-      cd caminho\meu-navegador-studio\scripts
-      COMPILAR-MASCARA-CDP.bat
-
-Nao e so "um arquivo magico" sem Chromium
-  Ninguem (nem Dolphin) muda hasCDP sem recompilar o motor
-  ou um cliente CDP especial. O .bat so automatiza o trabalho
-  chato: patch + ninja. A copia final do DLL ainda e sua.
+Se aparecer so um "Pressione qualquer tecla" no comeco
+  Use a versao nova deste zip. A versao antiga pausava antes
+  de checar Python; a nova so pausa no final ou se der erro.
