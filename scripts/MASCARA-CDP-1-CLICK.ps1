@@ -70,33 +70,48 @@ if (-not $py) {
 Write-Ok "Python: $py"
 Log "python=$py"
 
-# ---- 3) Achar SRC Chromium ----
-Write-Step "Procurando pasta do Chromium (v8)"
-$marker = 'v8\src\inspector\v8-runtime-agent-impl.cc'
+# ---- 3) Achar SRC Chromium (so discos que EXISTEM; C: primeiro) ----
+Write-Step "Procurando pasta do Chromium (v8) — so discos existentes"
+$script:MarkerRel = 'v8\src\inspector\v8-runtime-agent-impl.cc'
 $candidates = New-Object System.Collections.Generic.List[string]
 
-$guesses = @(
-  'C:\chromium\src', 'D:\chromium\src', 'E:\chromium\src', 'F:\chromium\src',
-  'C:\src', 'D:\src', 'E:\src',
-  'C:\dev\chromium\src', 'D:\dev\chromium\src',
-  (Join-Path $env:USERPROFILE 'chromium\src'),
-  (Join-Path $env:USERPROFILE 'Desktop\chromium\src'),
-  (Join-Path $env:USERPROFILE 'Documents\chromium\src')
-)
-if ($env:CHROMIUM_DIR) { $guesses = @($env:CHROMIUM_DIR) + $guesses }
-if ($env:CHROMIUM_SRC) { $guesses = @($env:CHROMIUM_SRC) + $guesses }
-
+# Nunca use Join-Path do PowerShell em caminhos de disco inexistente (ele explode).
+function Combine-Safe([string]$a, [string]$b) {
+  return [System.IO.Path]::Combine($a, $b)
+}
 function Test-ChromiumSrc([string]$g) {
   if (-not $g) { return $false }
   try {
-    # Join-Path / Test-Path throw if the drive letter does not exist (ex: E:).
-    $root = [System.IO.Path]::GetPathRoot($g)
-    if ($root -and -not (Test-Path -LiteralPath $root)) { return $false }
-    return (Test-Path -LiteralPath (Join-Path $g $marker))
+    $full = Combine-Safe $g $script:MarkerRel
+    return [System.IO.File]::Exists($full)
   } catch {
     return $false
   }
 }
+
+$existingDrives = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue |
+  Where-Object { $_.Used -ne $null -or $_.Free -ne $null } |
+  Select-Object -ExpandProperty Name)
+# C: primeiro
+$existingDrives = @($existingDrives | Where-Object { $_ -eq 'C' }) + @($existingDrives | Where-Object { $_ -ne 'C' })
+Write-Host ("Discos encontrados: " + (($existingDrives | ForEach-Object { $_ + ':' }) -join ', '))
+Log ("drives=" + ($existingDrives -join ','))
+
+$guesses = New-Object System.Collections.Generic.List[string]
+foreach ($d in $existingDrives) {
+  $root = $d + ':\'
+  foreach ($rel in @(
+      'chromium\src', 'src', 'dev\chromium\src', 'build\chromium\src',
+      'code\chromium\src', 'work\chromium\src', 'Privacy160\src', 'privacy160\src'
+    )) {
+    $guesses.Add((Combine-Safe $root $rel))
+  }
+}
+foreach ($rel in @('chromium\src', 'Desktop\chromium\src', 'Documents\chromium\src')) {
+  $guesses.Add((Combine-Safe $env:USERPROFILE $rel))
+}
+if ($env:CHROMIUM_DIR) { $guesses.Insert(0, $env:CHROMIUM_DIR) }
+if ($env:CHROMIUM_SRC) { $guesses.Insert(0, $env:CHROMIUM_SRC) }
 
 foreach ($g in $guesses) {
   if (Test-ChromiumSrc $g) {
@@ -104,24 +119,19 @@ foreach ($g in $guesses) {
   }
 }
 
-# Busca rasa em discos (profundidade limitada) se nada encontrado
+# Busca rasa so nos discos existentes
 if ($candidates.Count -eq 0) {
-  Write-Warn "Nao achei nos caminhos tipicos. Buscando nos discos (pode levar 1-3 min)..."
-  $drives = Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Used -ne $null } | Select-Object -ExpandProperty Root
-  foreach ($root in $drives) {
+  Write-Warn "Nao achei nos caminhos tipicos. Buscando (pode levar 1-3 min)..."
+  foreach ($d in $existingDrives) {
+    $root = $d + ':\'
     Write-Host "  varrendo $root ..."
     try {
       Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue | ForEach-Object {
         $lvl1 = $_.FullName
         foreach ($name in @('chromium', 'src', 'build', 'dev', 'code', 'work', 'Privacy160', 'privacy160')) {
-          $p = Join-Path $lvl1 $name
-          $try = @(
-            (Join-Path $p 'src'),
-            $p,
-            (Join-Path $p 'chromium\src')
-          )
-          foreach ($t in $try) {
-            if (Test-Path -LiteralPath (Join-Path $t $marker)) {
+          $p = Combine-Safe $lvl1 $name
+          foreach ($t in @((Combine-Safe $p 'src'), $p, (Combine-Safe $p 'chromium\src'))) {
+            if (Test-ChromiumSrc $t) {
               if (-not $candidates.Contains($t)) { $candidates.Add($t) }
             }
           }
