@@ -1,0 +1,39 @@
+name: Homologação NSIS isolada
+on:
+  push:
+    branches: [qa/nsis-0410-rc1]
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Windows x64 (${{ matrix.scenario }})
+    runs-on: windows-2022
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [limpa, atualizacao]
+    env:
+      QA_SCENARIO: ${{ matrix.scenario }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Obter 0.4.9 e verificar ambos os instaladores
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $stage=Join-Path $env:RUNNER_TEMP 'nsis-assets'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          gh release download v0.4.9 --repo "$env:GITHUB_REPOSITORY" -p 'Meu-Navegador-Studio-Setup-0.4.9.exe' -D "$stage"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python .github/qa-nsis/restore.py "$stage"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "QA_ASSETS=$stage" >> $env:GITHUB_ENV
+      - name: Instalar, executar e conferir os dados
+        shell: pwsh
+        run: ./.github/qa-nsis/install.ps1
