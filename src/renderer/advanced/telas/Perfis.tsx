@@ -214,6 +214,7 @@ export function Perfis({ estado, abaFavoritos, aoNavegarAoVivo }: { estado: Esta
                     <td className="dica">{p.site || 'Padrão'}</td>
                     <td>
                       {n ? <span className={`selo ${n.status === 'ok' ? 'ok' : n.status === 'erro' ? 'erro' : 'abrindo'}`}>#{n.slot} {n.status === 'ok' ? 'Aberto' : n.status === 'erro' ? 'Erro' : 'Abrindo'}</span> : <span className="selo neutro">Parado</span>}
+                      {n?.locationProblem && <div className="dica" role="status">{n.locationProblem}</div>}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <span className="linha" style={{ justifyContent: 'flex-end', gap: 6 }}>

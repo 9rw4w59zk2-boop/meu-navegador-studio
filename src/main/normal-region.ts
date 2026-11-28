@@ -3,7 +3,7 @@ import https from 'node:https';
 import tls from 'node:tls';
 import {isIP,type Socket} from 'node:net';
 import {proxyErrors,upstreamTunnel} from './proxy-tunnel';
-import {parseIpRegion} from './ip-region';
+import {parseIpRegion,regionalHttpError} from './ip-region';
 import type {Credentials} from './proxy-credentials';
 import type {ProxyEndpoint} from '../shared/proxy';
 import type {IpRegionPolicy} from '../shared/identity';
@@ -16,8 +16,11 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
   try{
     const raw=await withRoute(url,endpoint,credentials,dns,(agent,ca,signal)=>new Promise<string>((resolve,reject)=>{
       const req=https.get(url,{agent,ca,signal,headers:{Accept:'application/json'}},response=>{
-        if(response.statusCode!==200 || !/^application\/json\b/i.test(response.headers['content-type']??'')){
-          reject(Error('Identidade regional: o observador não devolveu JSON com HTTP 200.'));response.destroy();return;
+        if(response.statusCode!==200){
+          reject(regionalHttpError(response.statusCode??0));response.destroy();return;
+        }
+        if(!/^application\/json\b/i.test(response.headers['content-type']??'')){
+          reject(Error('Identidade regional: o observador não devolveu JSON.'));response.destroy();return;
         }
         const chunks:Buffer[]=[];let length=0;
         response.on('error',reject);

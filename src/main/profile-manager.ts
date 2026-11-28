@@ -33,6 +33,8 @@ export class ProfileManager {
     this.identity = new IdentityManager(store);
   }
 
+  locationProblem(id:string){return this.external.locationProblem(id);}
+
   runningCount(){return this.windows.size+this.external.runningCount();}
 
   list() {

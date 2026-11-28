@@ -66,7 +66,7 @@ export async function abrirNavegador(id:string):Promise<Browser> {
   const context=await r.profiles.automationContext(id);
   // The wrapper owns this exact opening. A delayed close from an old wrapper
   // must never close a newer opening with the same profile UUID.
-  return new Browser(context,async()=>{await r.profiles.closeAutomation(id,context);});
+  return new Browser(context,async()=>{await r.profiles.closeAutomation(id,context);},r.profiles.locationProblem(id));
 }
 export async function fecharNavegador(id:string) {owned(id);await runtime().profiles.close(id);}
 export async function apagarPerfil(id:string) {owned(id);return runtime().profiles.removeAutomationProfile(id);}

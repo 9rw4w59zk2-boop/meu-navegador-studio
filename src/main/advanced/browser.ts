@@ -19,7 +19,7 @@ export class Browser extends EventEmitter {
     this.context.browser()?.off('disconnected',this.onDisconnect);
     this.emit('disconnected',reason);
   }
-  constructor(readonly context:BrowserContext,private closeOwned:()=>Promise<void>) {
+  constructor(readonly context:BrowserContext,private closeOwned:()=>Promise<void>,readonly locationProblem?:string) {
     super();
     context.on('page',this.onPage);
     context.once('close',this.onClose);

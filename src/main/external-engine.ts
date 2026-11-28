@@ -24,7 +24,7 @@ import {assertRouteCompatible,genericGraphicsLabels,labelKeys,fontMask} from '..
 import {nativeRtcPolicy} from '../shared/identity';
 import type {CookieFormat,ExtensionChange} from '../shared/profiles';
 import {cookieArchive,editableCookies,changeCookie,removeCookie} from './cookie-archive';
-import {readIpRegion} from './ip-region';
+import {applyIpLocation,readIpRegion} from './ip-region';
 import {randomUUID} from 'node:crypto';
 import {applyDns,applyProfilePreference,readCookieControls} from './native-preferences';
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
@@ -105,7 +105,7 @@ export async function installedRuntimeInventory(packages:readonly {name:string;f
 }
 const canonical = (path: string) => resolve(path).toLowerCase();
 type Assets = Awaited<ReturnType<typeof serveInspector>>;
-type Running = {requested:IdentitySettings; graphicsAtStartup:ResolvedGraphicsPreset; backgroundArgs:string[]; controlSession:string; controlEnded?:BrowserUnavailableReason; regionCountry?:string; regionPosition?:{latitude:number;longitude:number;accuracy:number|null}; mode:'normal'|'laboratory'; native?:NormalBrowser; localInspector?:Awaited<ReturnType<typeof serveNormalInspector>>; state: EngineState; ready: Promise<void>; context?: BrowserContext; assets?: Assets;
+type Running = {requested:IdentitySettings; graphicsAtStartup:ResolvedGraphicsPreset; backgroundArgs:string[]; controlSession:string; controlEnded?:BrowserUnavailableReason; regionCountry?:string; locationProblem?:string; regionPosition?:{latitude:number;longitude:number;accuracy:number|null}; mode:'normal'|'laboratory'; native?:NormalBrowser; localInspector?:Awaited<ReturnType<typeof serveNormalInspector>>; state: EngineState; ready: Promise<void>; context?: BrowserContext; assets?: Assets;
   lock?:SessionLock; rememberTabs?:()=>void; stopTrackingTabs?:()=>void; inspector?: Page; version?: string; closing?: Promise<void>; bridge?:ProfileBridge };
 
 export class ExternalEngine {
@@ -158,6 +158,7 @@ export class ExternalEngine {
     return { state: entry?.state ?? (problem ? 'error' as const : 'closed' as const),
       open: !!entry, graphicsAtStartup:entry?.graphicsAtStartup, launchMode:entry?.mode, regionCountry:entry?.regionCountry, engineVersion: entry?.version, problem };
   }
+  locationProblem(id:string){return this.running.get(id)?.locationProblem;}
   clearError(id: string) { this.errors.delete(id); }
   async automationContext(input:unknown):Promise<BrowserContext>{
     const id=profileId(input);
@@ -444,7 +445,7 @@ export class ExternalEngine {
       await this.verify(page,folder);
       await applyDns(page,folder,identity.dns);
       const policy=identity.ipRegion!;
-      return await readIpRegion(page,{...policy,zone:policy.zone || (!!policy.proxyLocale && !identity.referenceTimeZone)},identity.languages[0]);
+      return await readIpRegion(page,{...policy,zone:!identity.referenceTimeZone && (policy.zone || !!policy.proxyLocale)},identity.languages[0]);
     } catch (error) {
       if(bridge?.error)throw Error(bridge.error);
       if(error instanceof Error && error.message.startsWith('Identidade regional:'))throw error;
@@ -751,6 +752,10 @@ export class ExternalEngine {
       const route = this.route(id, assets.authority,entry.bridge);
       const region=meta.requested.mode==='manual' && meta.requested.ipRegion ?
         await this.regionFromRoute(id,meta.requested,entry.bridge) : undefined;
+      entry.regionPosition=region?.estimate;
+      entry.locationProblem=region?.locationProblem
+        ? region.locationProblem+' O acesso à localização foi bloqueado nesta sessão para impedir a consulta à localização do dispositivo.'
+        : undefined;
       const effective=region && meta.requested.mode==='manual' ? {...meta.requested,
         languages:meta.requested.languages.length || !region.locale ? meta.requested.languages : [region.locale],
         referenceTimeZone:meta.requested.referenceTimeZone??region.zone??null} : meta.requested;
@@ -783,6 +788,7 @@ export class ExternalEngine {
       });
       assertContextAvailable(context);
       this.controlEvent('advanced-control-created',entry,'launch');
+      await applyIpLocation(context,region,location,origins);
       // Advanced laboratory: open-and-stay. Full chrome:// / Browser.* CDP verification
       // has crashed Privacy160/CEF mid-check (abre e fecha).
       if(entry.mode==='laboratory'){
@@ -840,15 +846,6 @@ export class ExternalEngine {
       const browserSession = await context.browser()!.newBrowserCDPSession();
       try { await browserSession.send('Browser.setDownloadBehavior', { behavior: 'default' }); }
       finally { await browserSession.detach(); }
-      const geoPermission = meta.requested.mode === 'manual' ? meta.requested.geolocation : undefined;
-      // Ask uses Chromium's per-site decision, including any saved consent.
-      if (geoPermission === 'allow' || geoPermission === 'block') {
-        const controller = await context.browser()!.newBrowserCDPSession();
-        const origins=geoPermission==='allow' && meta.requested.mode==='manual'?meta.requested.locationOrigins:undefined;
-        for(const origin of origins??[undefined])await controller.send('Browser.setPermission', {permission:{name:'geolocation'},origin,
-          setting:geoPermission === 'allow' ? 'granted' : 'denied'});
-      }
-      if(meta.requested.mode==="manual" && meta.requested.ipRegion?.location && region?.position) await context.setGeolocation(region.position);
       const media=this.store.media(id);
       await applyMedia(context,media);
       meta.media=media;

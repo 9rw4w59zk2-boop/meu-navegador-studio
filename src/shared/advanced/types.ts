@@ -61,6 +61,7 @@ export interface Navegador {
   status: StatusNavegador
   ip?: string
   pais?: string
+  locationProblem?: string
   proxy?: string
   erro?: string
   quedas: number

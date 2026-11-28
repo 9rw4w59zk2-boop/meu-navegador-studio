@@ -1,6 +1,12 @@
 import {isIP} from 'node:net';
-import type {Page} from 'playwright-core';
-import type {IpRegionPolicy} from '../shared/identity';
+import type {BrowserContext,Page} from 'playwright-core';
+import type {IpRegionPolicy,LocationPolicy} from '../shared/identity';
+
+export function regionalHttpError(status:number){
+  return Error(status===429
+    ? 'Identidade regional: o observador atingiu o limite de consultas (HTTP 429). Tente novamente mais tarde.'
+    : 'Identidade regional: o observador respondeu HTTP '+status+' pela rota do perfil.');
+}
 
 export async function readIpRegion(page:Page,policy:IpRegionPolicy,preferredLanguage?:string) {
   const url=new URL(policy.endpoint);
@@ -12,7 +18,7 @@ export async function readIpRegion(page:Page,policy:IpRegionPolicy,preferredLang
   const session=await page.context().newCDPSession(page);
   await session.send('Emulation.setScriptExecutionDisabled',{value:true});
   const response=await page.goto(url.href,{timeout:10000,waitUntil:'load'});
-  if(response && !response.ok())throw Error('Identidade regional: o serviço respondeu HTTP '+response.status()+' pela rota do perfil.');
+  if(response && !response.ok())throw regionalHttpError(response.status());
   if(!response || response.url()!==url.href ||
      !/^application\/json\b/i.test(response.headers()['content-type']??''))
     throw Error('O observador precisa responder JSON por HTTPS.');
@@ -34,7 +40,12 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
   const radius=Number.isFinite(accuracy)&&accuracy>0?accuracy:undefined;
   const estimate=validCoordinates?{latitude,longitude,accuracy:radius??null}:undefined;
   const position=policy.location&&validCoordinates&&radius?{latitude,longitude,accuracy:radius}:undefined;
-  if(policy.location&&!position)throw Error('Coordenadas ou precisão ausentes.');
+  // A coordinate pair by itself carries no information about its error radius.
+  const locationProblem=policy.location&&!position
+    ? validCoordinates
+      ? 'Localização por IP indisponível: o observador não informou um raio de precisão válido.'
+      : 'Localização por IP indisponível: o observador não informou coordenadas válidas.'
+    : undefined;
   let locale:string|undefined;
   if(policy.proxyLocale){
     const country=data.country_code;
@@ -47,5 +58,19 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
     if(!Intl.DateTimeFormat.supportedLocalesOf(locale).length)throw Error('Idioma regional indisponível.');
   }
   const country=typeof data.country_code==='string' && /^[A-Z]{2}$/.test(data.country_code)?data.country_code:undefined;
-  return {ip:data.ip as string,zone,position,estimate,locale,country};
+  return {ip:data.ip as string,zone,position,estimate,locationProblem,locale,country};
+}
+
+// The context-wide denial prevents device location even in new tabs and popups.
+export async function applyIpLocation(context:BrowserContext,region:ReturnType<typeof parseIpRegion>|undefined,
+  permission?:LocationPolicy,origins?:string[]){
+  const effectivePermission=region?.locationProblem?'block':permission;
+  if(effectivePermission==='allow'||effectivePermission==='block'){
+    const controller=await context.browser()!.newBrowserCDPSession();
+    // Chromium clears these overrides when the owning CDP session detaches.
+    for(const origin of (effectivePermission==='allow'?origins:undefined)??[undefined])
+      await controller.send('Browser.setPermission',{permission:{name:'geolocation'},origin,
+        setting:effectivePermission==='allow'?'granted':'denied'});
+  }
+  if(region?.position && effectivePermission!=='block')await context.setGeolocation(region.position);
 }

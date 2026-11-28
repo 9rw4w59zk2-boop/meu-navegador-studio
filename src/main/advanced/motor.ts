@@ -407,6 +407,7 @@ export class Motor extends EventEmitter {
       // 2. abre pelo Chromium e conecta
       const browser = await nativeProfiles.abrirNavegador(item.perfil.id)
       sessao.browser = browser
+      sessao.info.locationProblem = browser.locationProblem
       if (cancelada()) return
       browser.on('disconnected', () => this.aoCair(slot, sessao, browser.disconnectReason ?? 'connection-lost'))
       conferirConexao(browser)
