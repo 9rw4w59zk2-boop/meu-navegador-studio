@@ -74,8 +74,6 @@ export async function reserveReferences(key:string,choice:CatalogChoice|undefine
   // The selected, digest-verified catalog is authoritative. Legacy source tags
   // are ignored; they are not a user-level choice and cannot select a file.
   // The fingerprint ID is validated against the currently loaded catalog.
-  if(pool.manualOnly && n>(workspace==='advanced'?10:1))
-    throw Error('Limite experimental: 1 Normal ou 10 Avançados por lote.');
   const normalizedChoice=pool.manualOnly && choice.source===undefined
     ? {...choice,source:'expanded' as const}:choice;
   return selectEntries(pool,normalizedChoice,n).map(id=>{
