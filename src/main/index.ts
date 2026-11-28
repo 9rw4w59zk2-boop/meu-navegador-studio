@@ -38,7 +38,11 @@ import type {ProxyAuth} from '../shared/proxy';
 import type {Settings,CreationOptions} from '../shared/profiles';
 
 if (app.isPackaged || !app.commandLine.hasSwitch('user-data-dir')) {
-  const lab = join(process.env.LOCALAPPDATA ?? app.getPath('appData'), 'Meu Navegador Studio');
+  // Optional and explicit test-only isolation for the candidate portable EXE.
+  // Default production user data remains unchanged if this variable is absent.
+  const candidate = process.env.STUDIO_LAB_USER_DATA;
+  const lab = candidate && process.platform === 'win32' && /^[a-zA-Z]:[\\/]/.test(candidate)
+    ? candidate : join(process.env.LOCALAPPDATA ?? app.getPath('appData'), 'Meu Navegador Studio');
   mkdirSync(lab,{recursive:true});
   app.setPath('userData',lab);
   app.setPath('sessionData',lab);
