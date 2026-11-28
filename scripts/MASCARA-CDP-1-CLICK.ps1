@@ -101,7 +101,7 @@ $guesses = New-Object System.Collections.Generic.List[string]
 foreach ($d in $existingDrives) {
   $root = $d + ':\'
   foreach ($rel in @(
-      'chromium\src', 'src', 'dev\chromium\src', 'build\chromium\src',
+      'chromium\src', 'src\chromium\src', 'src', 'dev\chromium\src', 'build\chromium\src',
       'code\chromium\src', 'work\chromium\src', 'Privacy160\src', 'privacy160\src'
     )) {
     $guesses.Add((Combine-Safe $root $rel))
