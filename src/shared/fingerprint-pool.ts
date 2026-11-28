@@ -123,14 +123,23 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
   const records:NonNullable<PoolResult['records']>=[];
   let originalMatches=0,manualRecords=0;
   const manualPairs=new Set<string>(),manualIssues:Record<string,number>={};
+  const seenIds=new Set<string>();
   const native={cpu:m.cpu,ram:m.ram,width:m.width,height:m.height};
   const usableDesktop=[m.ratio,...Object.values(native),m.workWidth,m.workHeight].every(v=>Number.isFinite(v)&&v>0)
     && m.workWidth>=640 && m.workHeight>=480;
   for(const [index,row] of rows.entries()){
-    const id='dolphin-'+String(index+1).padStart(4,'0');
+    // External catalogs may omit historical rows. Preserve their original stable
+    // studioId instead of renumbering after pruning, or saved profile references
+    // could silently point to a different fingerprint.
+    const sourceId=row && typeof row==='object' && !Array.isArray(row)
+      ? (row as Record<string,unknown>).studioId : undefined;
+    const id=typeof sourceId==='string' && /^dolphin-\\d{4,6}$/.test(sourceId)
+      ? sourceId : 'dolphin-'+String(index+1).padStart(4,'0');
     let windowSize:string|undefined,originalDifferences:string[]=[];
     const reasons:string[]=[];
     try{
+      if(seenIds.has(id))throw Error('ID duplicado no catálogo: '+id);
+      seenIds.add(id);
       const e=decodeEntry(row,id);
       const sourceHistory=(row && typeof row==='object' && !Array.isArray(row)) ? (row as Record<string,unknown>).historical : undefined;
       const oldUserAgent=sourceHistory && typeof sourceHistory==='object' && !Array.isArray(sourceHistory) ? (sourceHistory as Record<string,unknown>).useragent : undefined;
