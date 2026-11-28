@@ -438,10 +438,10 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
             </More>
           </Card>
           {hardwareControls}
-          <More label="MAC e nome do dispositivo (metadados do perfil)">
+          <More label="MAC local e rótulos de mídia">
             <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
-            <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
-            <small>Referências locais copiadas para o Avançado. Sites podem receber identificadores de mídia por origem e, com permissão, rótulos dos dispositivos. Esses campos não substituem esses dados.</small>
+            <label>Prefixo de mídia (após permissão)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
+            <small>MAC é apenas referência local. O nome altera rótulos de câmera/microfone após permissão; não altera MAC físico, hardware nem o nome do Windows.</small>
           </More>
         </>}
         {tab==='Privacidade e Rede' && <>
@@ -585,10 +585,10 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           {tab==='Outros' && external && <>
             <Card title="Sistema e idioma"><div className="setting-value"><strong>Sistema operacional</strong><span>Windows · nativo</span></div>{interfaceLanguage}</Card>
             {hardwareControls}
-          <More label="MAC e nome do dispositivo (metadados do perfil)">
+          <More label="MAC local e rótulos de mídia">
             <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
-            <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
-            <small>Referências locais copiadas para o Avançado. Sites podem receber identificadores de mídia por origem e, com permissão, rótulos dos dispositivos. Esses campos não substituem esses dados.</small>
+            <label>Prefixo de mídia (após permissão)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
+            <small>MAC é apenas referência local. O nome altera rótulos de câmera/microfone após permissão; não altera MAC físico, hardware nem o nome do Windows.</small>
           </More>
             <Card title="Inicialização">
               <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Nome do perfil na janela</label>

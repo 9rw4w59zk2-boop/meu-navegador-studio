@@ -3,14 +3,17 @@
  * Keep the original DOMRectList, including its Web IDL item() and iterator.
  * Self-contained because the profile extension serializes this function.
  */
-export function installClientRectsNoise(): void {
-  function rounded(edge: number): number {
-    return Math.round(edge * 8) / 8;
+export function installClientRectsNoise(seed = 0): void {
+  if (typeof Element === 'undefined' || typeof Range === 'undefined') return;
+  const phaseX=(((seed>>>0)&255)+1)/8192;
+  const phaseY=(((seed>>>8)&255)+1)/8192;
+  function rounded(edge: number,phase:number): number {
+    return Math.round((edge-phase)*8)/8+phase;
   }
   function reduce(rect: DOMRect): DOMRect {
-    if (!(rect.width > 0 && rect.height > 0)) return rect;
-    const left = rounded(rect.left), top = rounded(rect.top);
-    const right = rounded(rect.right), bottom = rounded(rect.bottom);
+    if (!(rect.width > 0 && rect.height > 0) || ![rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)) return rect;
+    const left = rounded(rect.left,phaseX), top = rounded(rect.top,phaseY);
+    const right = rounded(rect.right,phaseX), bottom = rounded(rect.bottom,phaseY);
     // Preserve nonempty thin fragments used by caret positioning and hit tests.
     if (right <= left || bottom <= top) return rect;
     rect.x = left;

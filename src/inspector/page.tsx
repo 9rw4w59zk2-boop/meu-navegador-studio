@@ -233,9 +233,10 @@ function Inspector() {
         </tr>)}</tbody></table><small>O Inspector mede a janela e o worker dedicado. Os ensaios do laboratório cobrem também iframes e workers compartilhado e de serviço.</small>
         <p><a href="./compatibilidade/index.html" target="_blank" rel="noreferrer">Abrir testes locais de compatibilidade</a></p></section>}
       <section><h3>Verificação externa</h3>
-        <label>Verificador de privacidade<select value={['https://coveryourtracks.eff.org/','https://iphey.com/'].includes(checker)?checker:'custom'}
+        <label>Verificador de privacidade<select value={['https://coveryourtracks.eff.org/','https://iphey.com/','https://pixelscan.net/fingerprint-check'].includes(checker)?checker:'custom'}
           onChange={e=>setChecker(e.target.value==='custom'?'':e.target.value)}>
           <option value="https://coveryourtracks.eff.org/">Cover Your Tracks (EFF)</option><option value="https://iphey.com/">IPhey</option>
+          <option value="https://pixelscan.net/fingerprint-check">Pixelscan</option>
           <option value="custom">Outro endereço HTTPS</option></select></label>
         <label>Endereço HTTPS do verificador<input type="url" value={checker} onChange={e=>setChecker(e.target.value)}/></label>
         <p>O verificador e os domínios usados por ele recebem as solicitações pela rota deste perfil. O resultado aparece no site.</p>

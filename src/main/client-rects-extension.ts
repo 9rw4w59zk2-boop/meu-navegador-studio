@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { installRtcRelay } from '../shared/rtc-relay-runtime';
 import {validateRtcRelay,type RtcRelay} from '../shared/rtc-relay';
 import { installClientRectsNoise } from '../shared/client-rects-runtime';
+import { installMediaDeviceLabelAlias } from '../shared/media-label-runtime';
+import { randomBytes } from 'node:crypto';
 
 async function replaceFile(path: string, text: string) {
   const temp = path + '.' + randomUUID() + '.tmp';
@@ -19,8 +21,9 @@ function missingDirectory(error:NodeJS.ErrnoException):undefined {
 }
 
 /** Called for a closed profile, before launching its browser. */
-export async function prepareClientRectsExtension(folder: string, enabled = true, relay?:RtcRelay): Promise<string|undefined> {
+export async function prepareClientRectsExtension(folder: string, enabled = true, relay?:RtcRelay, deviceName?:string): Promise<string|undefined> {
   const rtc = validateRtcRelay(relay);
+  if(deviceName!==undefined && !/^[A-Za-z0-9-]{1,15}$/.test(deviceName)) throw Error('Alias de mídia inválido.');
   const physicalFolder = process.platform === 'win32' ? await realpath(folder) : folder;
   const compact = join(folder, 'cr');
   const standard = join(folder, 'studio-client-rects');
@@ -33,11 +36,11 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
       const owned = compactEntry.isDirectory() && !compactEntry.isSymbolicLink() &&
         await readFile(join(compact,'.studio-owner'),'utf8').catch(missingDirectory) === 'client-rects-v1';
       if (owned) path = compact;
-      else if (needsCompact && (enabled || rtc)) throw Error('Client Rects: diretório compacto ocupado.');
+      else if (needsCompact && (enabled || rtc || deviceName)) throw Error('Client Rects: diretório compacto ocupado.');
     } else if (needsCompact) path = compact;
   }
   const existing = await lstat(path).catch(missingDirectory);
-  if (!existing && !enabled && !rtc) return undefined;
+  if (!existing && !enabled && !rtc && !deviceName) return undefined;
   if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
     throw Error('Client Rects: diretório da extensão inválido.');
   if (!existing) {
@@ -55,9 +58,27 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
   };
   // An existing unpacked extension can persist across launches. Replace its
   // script with an inert file when the user switches back to native geometry.
-  const script = enabled ? ';(' + installClientRectsNoise.toString() + ')();\n' : '// Client Rects desativado.\n';
+  // A stable per-profile seed persists if the profile folder moves.
+  let seed=0;
+  if(enabled){
+    const seedFile=join(path,'.studio-rects-seed');
+    let stored=await readFile(seedFile,'utf8').catch(missingDirectory);
+    if(stored===undefined){
+      const candidate=String(randomBytes(4).readUInt32LE(0));
+      try {await writeFile(seedFile,candidate,{flag:'wx',mode:0o600});stored=candidate;}
+      catch(error){
+        if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;
+        stored=await readFile(seedFile,'utf8');
+      }
+    }
+    if(!/^(0|[1-9]\d{0,9})$/.test(stored)||Number(stored)>0xffffffff)
+      throw Error('Client Rects: semente inválida.');
+    seed=Number(stored);
+  }
+  const script = enabled ? ';(' + installClientRectsNoise.toString() + ')('+seed+');\n' : '// Client Rects desativado.\n';
   const rtcScript = rtc ? ';('+installRtcRelay.toString()+')('+JSON.stringify(rtc)+');' : '';
-  await replaceFile(join(path,file),script+'\n'+rtcScript);
+  const mediaScript=deviceName?';('+installMediaDeviceLabelAlias.toString()+')('+JSON.stringify(deviceName)+');':'';
+  await replaceFile(join(path,file),script+'\n'+rtcScript+'\n'+mediaScript);
   await replaceFile(join(path,'manifest.json'),JSON.stringify(manifest));
   return path;
 }
