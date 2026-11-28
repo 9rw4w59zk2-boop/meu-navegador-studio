@@ -120,6 +120,12 @@ export function Perfis({ estado, abaFavoritos, aoNavegarAoVivo }: { estado: Esta
           <button className="btn" onClick={carregar}>Atualizar lista</button>
           <button className="btn" disabled={!perfis.length} onClick={() => setAlterandoLinks(true)}>Alterar link em massa</button>
           <button className="btn primario" onClick={() => abrirCriacao()}>Criar em massa</button>
+          <button className="btn" onClick={async()=>{try{
+            const saved=await window.desktop.exportFingerprintReport('advanced');
+            if(saved)alert('Relatório de fingerprints salvo em JSON.');
+          }catch(error){alert('Falha ao exportar relatório: '+String(error instanceof Error?error.message:error));}}}>
+            Salvar relatório das fingerprints
+          </button>
         </div>}
       </div>
 
@@ -553,7 +559,7 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
     ? predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
     : o.privacidade ?? 'anonimo'
   const escolherPrivacidade = (id: string) => {
-    if(id==='pool-auto'||id==='pool-manual'){muda({catalog:id==='pool-auto'?{mode:'auto'}:{mode:'manual',id:''}});return;}
+    if(id==='pool-auto'||id==='pool-manual'){muda({catalog:id==='pool-auto'?{mode:'auto',source:'expanded'}:{mode:'manual',id:'',source:'expanded'}});return;}
     privacidadeAlterada.current = true
     const p = predefinicoes.find(item => item.id === id)
     if (p) muda({ privacidade:'personalizada', ajustesPrivacidade: {...p.ajustes} })
@@ -745,7 +751,8 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
           </select>
           <span className="dica">Crie, edite ou defina seu próprio padrão em Configurações → Privacidade / Fingerprint.</span>
         </label>
-        {o.catalog&&<FingerprintCatalog engine="primary" choice={o.catalog} quantity={o.quantidade} onChange={catalog=>muda({catalog})}/>}
+        {o.catalog&&<FingerprintCatalog workspace="advanced" engine="primary" choice={o.catalog} quantity={o.quantidade} onChange={catalog=>muda({catalog})}/>}
+        {o.catalog?.source==='expanded'&&o.quantidade>10&&<p role="alert">Para testar o catálogo ampliado, escolha de 1 a 10 perfis.</p>}
         <label className="campo">Região do perfil<select value={o.region?.mode??''} onChange={e=>muda({region:e.target.value?{mode:e.target.value as 'proxy'|'manual',language:'',zone:''}:undefined})}>
           <option value="">Manter configuração atual</option><option value="proxy">Consultar pelo proxy ao abrir</option><option value="manual">Configurar manualmente</option>
         </select></label>
