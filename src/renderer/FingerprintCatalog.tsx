@@ -27,6 +27,11 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
     const mode=e.target.value;onChange(mode==='manual'?{mode,id:'',...(result?.manualOnly?{source:'expanded' as const}:{})}:mode==='auto'?{mode,...(result?.manualOnly?{source:'expanded' as const}:{})}:undefined);
   }}><option value="none">Usar configuração do perfil</option><option value="auto">Fingerprint automática</option><option value="manual">Fingerprint manual</option></select></label>
     {active&&<><small>O catálogo usa os gráficos do motor e configura o tamanho da janela. O monitor permanece nativo.</small><small>{error || (result?result.eligible.length+' de '+result.total+' referências de janela · '+result.distinct+' configurações distintas nos campos do catálogo e '+result.distinctWindows+' tamanhos de janela no Chromium '+result.version+'.':'Conferindo o motor em uma janela local temporária…')}</small>
+      {result&&<details><summary>Auditoria de versões do catálogo</summary>
+        <p>Versões registradas no arquivo de origem: {Object.entries(result.historicalMajorCounts)
+          .sort(([a],[b])=>Number(a)-Number(b)).map(([major,count])=>'Chrome '+major+': '+count).join(' · ') || 'nenhuma identificada'}.</p>
+        <small>Motor medido: Chromium {result.version}. Versões históricas são referências do arquivo, não versões instaladas. A medição compara o User-Agent HTTP e JavaScript, Client Hints e capacidades disponíveis; não garante equivalência entre navegadores de versões diferentes.</small>
+      </details>}
       {result?.manualOnly && <small role="status">Catálogo ampliado: dados históricos sem medição. User-Agent 130–142 é referência; o navegador usa a versão nativa 160. Normal: 1 perfil experimental; Avançado: até 10 em lote. WebGPU ainda exige conferência real.</small>}
       {result && !result.supportsIndividualHardware && <small role="status">Neste modo do Chromium {result.version.split('.')[0]}, o catálogo só configura a janela. CPU e memória permanecem nos valores do motor. Medição local: {result.native.cpu} CPUs e {result.native.ram} GiB.</small>}
       {result&&individual&&result.supportsIndividualHardware&&<small>Seleção individual de CPU e memória: {result.manualRecords} registros, {result.manualPairs} pares de limites.</small>}
