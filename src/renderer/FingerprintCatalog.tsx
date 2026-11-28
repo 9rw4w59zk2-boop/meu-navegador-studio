@@ -7,12 +7,14 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
   const [result,setResult]=useState<PoolResult>(),[error,setError]=useState(''),[attempt,retry]=useState(0);
   const [query,setQuery]=useState(''),[page,setPage]=useState(0);
   const active=!!choice;
+  // Load the catalog before any selection: the first click must know whether
+  // source:'expanded' is required, rather than emitting an incomplete choice.
   useEffect(()=>{
     let current=true;setResult(undefined);setError('');
-    if(active)window.desktop.checkFingerprintCatalog(engine,workspace).then(r=>{if(current)setResult(r);},
+    window.desktop.checkFingerprintCatalog(engine,workspace).then(r=>{if(current)setResult(r);},
       ()=>{if(current)setError('O motor não confirmou a medição local. Confira a instalação e tente novamente.');});
     return ()=>{current=false;};
-  },[active,engine,workspace,attempt]);
+  },[engine,workspace,attempt]);
   const selected=choice?.mode==='manual'?result?.eligible.find(e=>e.id===choice.id):undefined;
   const normalizedQuery=query.trim().toLowerCase();
   const matches=result?.manualOnly
@@ -23,9 +25,11 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
   const pages=Math.max(1,Math.ceil(matches.length/100));
   const currentPage=Math.min(page,pages-1);
   const visible=result?.manualOnly?matches.slice(currentPage*100,(currentPage+1)*100):matches;
-  return <div className="campo"><label>Fingerprint do catálogo<select aria-label="Fingerprint do catálogo" value={choice?.mode??'none'} onChange={e=>{
+  return <div className="campo"><label>Fingerprint do catálogo<select aria-label="Fingerprint do catálogo" value={choice?.mode??'none'} disabled={!result && !error} onChange={e=>{
     const mode=e.target.value;onChange(mode==='manual'?{mode,id:'',...(result?.manualOnly?{source:'expanded' as const}:{})}:mode==='auto'?{mode,...(result?.manualOnly?{source:'expanded' as const}:{})}:undefined);
   }}><option value="none">Usar configuração do perfil</option><option value="auto">Fingerprint automática</option><option value="manual">Fingerprint manual</option></select></label>
+    {!result && !error && <small>Conferindo catálogo e motor antes da seleção…</small>}
+    {error && !active && <small role="alert">{error} <button type="button" onClick={()=>retry(n=>n+1)}>Tentar novamente</button></small>}
     {active&&<><small>O catálogo usa os gráficos do motor e configura o tamanho da janela. O monitor permanece nativo.</small><small>{error || (result?result.eligible.length+' de '+result.total+' referências de janela · '+result.distinct+' configurações distintas nos campos do catálogo e '+result.distinctWindows+' tamanhos de janela no Chromium '+result.version+'.':'Conferindo o motor em uma janela local temporária…')}</small>
       {result?.manualOnly && <small role="status">Catálogo ampliado: dados históricos sem medição. User-Agent 130–142 é referência; o navegador usa a versão nativa 160. Normal: 1 perfil experimental; Avançado: até 10 em lote. WebGPU ainda exige conferência real.</small>}
       {result && !result.supportsIndividualHardware && <small role="status">Neste modo do Chromium {result.version.split('.')[0]}, o catálogo só configura a janela. CPU e memória permanecem nos valores do motor. Medição local: {result.native.cpu} CPUs e {result.native.ram} GiB.</small>}
