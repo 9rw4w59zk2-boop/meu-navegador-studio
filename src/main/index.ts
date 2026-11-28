@@ -112,16 +112,75 @@ async function start() {
       title:'Confirmar importação Incogniton',
       message:'Criar '+parsed.rows.length+' perfis novos no Modo Normal?',
       detail:'Prévia: '+sample+(parsed.rows.length>5?'…':'')+'\n\n'
-        +'Serão importados nome, grupo (quando informado), fuso e política WebRTC compatíveis. '
+        +'Serão importados nome, grupo, fuso, WebRTC, proxy e fingerprint Studio (se informado). '
         +'Perfis com nome já existente serão ignorados. '
         +'Não serão transferidos proxies, credenciais, cookies, sessões, histórico, extensões ou fingerprints proprietárias.\n\n'
         +warning+'\n\nO arquivo original não será alterado.',
       buttons:['Cancelar','Importar perfis'],defaultId:0,cancelId:0,noLink:true
     });
     if(confirmation.response!==1)return null;
-    const result=store.importIncogniton(parsed.rows);
+    // Confirmed import never overwrites existing profiles. Assign a distinct
+    // verified catalog ID to each "auto" row while the supply lasts.
+    const existing=new Set(store.list().map(p=>p.name.trim().toLocaleLowerCase('pt-BR')));
+    const rows=parsed.rows.filter(row=>{
+      const name=row.name.trim().toLocaleLowerCase('pt-BR');
+      if(existing.has(name))return false;
+      existing.add(name);return true;
+    });
+    const needsCatalog=rows.some(row=>row.fingerprintId!==null);
+    const pool=needsCatalog?await checkCatalog('primary','normal'):null;
+    const available=pool
+      ?pool.eligible.filter(e=>!pool.supportsIndividualHardware || !!(e.manual.limits&&e.hardware))
+      :[];
+    const allowed=new Set(available.map(e=>e.id));
+    const previouslyUsed=new Set(store.list().map(p=>p.catalogReference).filter((id):id is string=>!!id));
+    const shuffled=[...available.map(e=>e.id).filter(id=>!previouslyUsed.has(id))];
+    for(let i=shuffled.length-1;i>0;i--){
+      const j=Math.floor(Math.random()*(i+1));
+      [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+    }
+    const remaining=[...available.map(e=>e.id).filter(id=>previouslyUsed.has(id))];
+    const choices=[...shuffled,...remaining];
+    const reserved=new Set(rows.map(row=>row.fingerprintId).filter((id):id is string=>!!id&&id!=='auto'));
+    for(const id of reserved)if(!allowed.has(id))
+      throw Error('O fingerprint '+id+' não está disponível no catálogo verificado do Chromium 160.');
+    const autoChoices=choices.filter(id=>!reserved.has(id));
+    let next=0,created=0,skipped=parsed.rows.length-rows.length;
+    const failures:string[]=[];
+    for(const row of rows){
+      let ticket:string|null=null;
+      try{
+        const selectedId=row.fingerprintId===null?null:row.fingerprintId==='auto'
+          ?autoChoices.length?autoChoices[next++%autoChoices.length]:null:row.fingerprintId;
+        if(row.fingerprintId!==null&&!selectedId)
+          throw Error('Nenhum fingerprint compatível disponível para a atribuição automática.');
+        let endpoint:import('../shared/proxy').ProxyEndpoint|null=null;
+        let auth:ProxyAuth='none';
+        if(row.proxyUrl){
+          const credentials=row.proxyUsername&&row.proxyPassword
+            ?{username:row.proxyUsername,password:row.proxyPassword}:null;
+          if(credentials&&row.proxyUrl.includes('@'))
+            throw Error('Proxy contém credenciais duplicadas na URL e nas colunas de usuário/senha.');
+          const raw=credentials
+            ?row.proxyUrl.replace('://','://'+encodeURIComponent(credentials.username)+':'+encodeURIComponent(credentials.password)+'@')
+            :row.proxyUrl;
+          const staged=profiles.paste.stage(raw)[0];
+          endpoint=endpointOf({scheme:staged.scheme??'http',host:staged.host,port:staged.port});
+          if(staged.ticket){ticket=staged.ticket;auth={ticket};}
+        }
+        await profiles.createConfigured({name:row.name,group:row.group,home:'',tags:'',engine:'privacy160'},
+          {identity:row.identity,proxy:{endpoint,auth,observer:null,rotation:null},
+            sharedLock:false,...(selectedId?{catalog:{mode:'manual' as const,id:selectedId}}:{})},parent);
+        created++;
+      }catch(error){
+        // Never include CSV proxy URLs or credentials in an error dialog.
+        failures.push('Linha '+row.sourceRow+' ('+row.name+'): não foi possível validar ou salvar proxy/fingerprint.');
+        log('incogniton-row-failure:'+row.sourceRow+':'+(error instanceof Error?error.name:'unknown'));
+      }finally{if(ticket)profiles.paste.discard(ticket);}
+    }
     changed();
-    return {created:result.created,skipped:result.skipped,unmapped:parsed.ignoredColumns};
+    return {created,skipped,unmapped:parsed.ignoredColumns,failed:failures.length,
+      errors:failures.slice(0,20)};
   });
 
   let advancedStore:ProfileStore|undefined,advancedProfiles:ProfileManager|undefined;
