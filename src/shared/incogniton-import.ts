@@ -85,8 +85,13 @@ export function parseIncognitonCsv(contents:string):IncognitonImportPreview {
     const rtc=key(values,'webrtc_behavior').toLowerCase();
     if(rtc && !['real','altered','disabled'].includes(rtc))
       throw Error('Linha '+(index+2)+': WebRTC_behavior desconhecido. Ajuste o CSV antes da importação.');
-    const identity=validateIdentity({version:1,mode:'manual',languages:[],
-      referenceTimeZone:zone||null,webRTC:rtc==='disabled'?'blocked':rtc==='altered'?'altered':'inherit'});
+    // A native WebRTC policy without an explicit timezone must remain automatic.
+    // The identity validator rejects a manual identity with no active setting.
+    const identity=zone || rtc==='disabled' || rtc==='altered'
+      ? validateIdentity({version:1,mode:'manual',languages:[],
+          referenceTimeZone:zone||null,
+          webRTC:rtc==='disabled'?'blocked':rtc==='altered'?'altered':'inherit'})
+      : validateIdentity({version:1,mode:'automatic'});
     const notes=key(values,'profile_notes');
     if(notes)warnings.push('Notas do Incogniton não são transferidas (linha '+(index+2)+').');
     rows.push({name,group,home:'',tags:'',identity,sourceRow:index+2});
