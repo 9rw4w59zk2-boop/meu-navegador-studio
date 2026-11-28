@@ -1,7 +1,8 @@
 import {validateIdentity,type IdentitySettings} from './identity';
 
 export function csvReferencePrivacy(identity:IdentitySettings):IdentitySettings {
-  const base=identity.mode==='manual'?identity:{version:1,mode:'manual' as const,languages:[],webRTC:'inherit' as const,referenceTimeZone:null};
+  const base:Extract<IdentitySettings,{mode:'manual'}>=identity.mode==='manual'
+    ?identity:{version:1,mode:'manual',languages:[],webRTC:'inherit',referenceTimeZone:null};
   // Values selected by the user in the Normal editor screenshots:
   // WebRTC Alterado; Canvas Noise; Audio Noise; WebGL Image Off;
   // WebGL Metadata Real (native); WebGPU Real (native).
@@ -9,7 +10,7 @@ export function csvReferencePrivacy(identity:IdentitySettings):IdentitySettings 
   return validateIdentity({
     ...base,version:1,mode:'manual',webRTC:'altered',
     noise:['canvas','audio'],individualNoise:['canvas','audio'],
-    restrictions:(base.mode==='manual'?base.restrictions??[]:[]).filter(x=>x!=='canvasReadback'&&x!=='offlineAudio'&&x!=='webgpu'),
+    restrictions:(base.restrictions??[]).filter(x=>x!=='canvasReadback'&&x!=='offlineAudio'&&x!=='webgpu'),
     graphics:undefined,graphicsPreset:undefined,localWebgl:undefined,
     maskWebgl:undefined,webglLabels:undefined,nativeWebglInfo:true
   });
