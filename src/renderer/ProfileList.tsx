@@ -1,3 +1,4 @@
+import './profile-delete.css';
 import {FingerprintCatalog} from './FingerprintCatalog';
 import {SettingsWorkspace} from './SettingsWorkspace';
 import {ExtensionLibrary} from './ExtensionLibrary';
@@ -289,6 +290,9 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [importing,setImporting]=useState(false);
+  const [selectedIds,setSelectedIds]=useState<Set<string>>(new Set());
+  const [deleteTargets,setDeleteTargets]=useState<string[]|null>(null);
+  const [deleting,setDeleting]=useState(false);
   const api=window.desktop.profiles;
   useEffect(()=>{try{localStorage.setItem(workspacePreferenceKey,JSON.stringify(preferences));setPreferencesError(false);}catch{setPreferencesError(true);}},[preferences]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{
@@ -321,8 +325,28 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   profiles.forEach(p=>groups.set(p.group,(groups.get(p.group) ?? 0)+1));
   const activeGroup=group!==null && groups.has(group)?group:null;
   const result=filterProfiles(profiles,{group:activeGroup,search,status:stateFilter,engine:engineFilter,favoritesOnly},preferences);
+  const selectedProfiles=profiles.filter(p=>selectedIds.has(p.id));
   const pageSize=preferences.pageSize;
   const pages=Math.max(1,Math.ceil(result.length/pageSize)),current=Math.min(page,pages-1);
+  const pageProfiles=result.slice(current*pageSize,(current+1)*pageSize);
+  const pageSelected=pageProfiles.length>0&&pageProfiles.every(p=>selectedIds.has(p.id));
+  function toggleSelected(id:string,checked:boolean){setSelectedIds(previous=>{const next=new Set(previous);if(checked)next.add(id);else next.delete(id);return next;});}
+  function togglePage(checked:boolean){setSelectedIds(previous=>{const next=new Set(previous);for(const p of pageProfiles){if(checked)next.add(p.id);else next.delete(p.id);}return next;});}
+  function selectFiltered(){setSelectedIds(previous=>new Set([...previous,...result.map(p=>p.id)]));}
+  async function confirmDelete(){
+    if(!deleteTargets||deleting)return;
+    const targets=[...deleteTargets];setDeleting(true);setError('');setNotice('');
+    let removed=0;const failed:string[]=[];const deleted:string[]=[];
+    for(const id of targets){
+      const profile=profiles.find(p=>p.id===id);if(!profile)continue;
+      try{if(await api.removeConfirmed(id)){removed++;deleted.push(id);}else failed.push(profile.name);}
+      catch{failed.push(profile.name);}
+    }
+    setSelectedIds(previous=>{const next=new Set(previous);deleted.forEach(id=>next.delete(id));return next;});
+    setDeleting(false);setDeleteTargets(null);
+    if(removed)setNotice(removed+' '+(removed===1?'perfil excluído':'perfis excluídos')+'.');
+    if(failed.length)setError(failed.length+' perfil(is) não foram excluídos: '+failed.slice(0,5).join(', ')+(failed.length>5?'…':'')+'. Feche os perfis e tente novamente.');
+  }
   const favoriteIds=new Set(preferences.favorites);
   const favoriteCount=profiles.filter(p=>favoriteIds.has(p.id)).length;
   function resetFilters(){setSearch('');setStateFilter('');setEngineFilter('');setFavoritesOnly(false);setGroup(null);setPage(0);}
@@ -376,11 +400,19 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     <label className="favorites-first"><input type="checkbox" checked={preferences.favoritesFirst} onChange={e=>{setPreferences(p=>({...p,favoritesFirst:e.target.checked}));setPage(0);}}/> Favoritos primeiro</label>
     <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button></div></div></details></div>
     {preferencesError&&<p role="status">Preferências não puderam ser salvas neste ambiente. As mudanças valem apenas nesta sessão.</p>}
-    <div className="registry"><table><thead><tr>{['Nome','Proxy','Grupo','Tags','Status','Versão do navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
-    <tbody>{result.slice(current*pageSize,(current+1)*pageSize).map(p=>{
+    <div className="profile-bulk-toolbar">
+      <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar página</label>
+      <button type="button" className="secondary" disabled={!result.length} onClick={selectFiltered}>Selecionar todos os filtrados ({result.length})</button>
+      <span className="profile-bulk-count">{selectedProfiles.length} selecionado(s)</span>
+      <button type="button" className="secondary" disabled={!selectedProfiles.length} onClick={()=>setSelectedIds(new Set())}>Limpar seleção</button>
+      <button type="button" className="profile-bulk-danger" disabled={!selectedProfiles.length||deleting} onClick={()=>setDeleteTargets(selectedProfiles.map(p=>p.id))}>Excluir selecionados</button>
+    </div>
+    <div className="registry"><table><thead><tr><th scope="col">Selecionar</th>{['Nome','Proxy','Grupo','Tags','Status','Versão do navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+    <tbody>{pageProfiles.map(p=>{
       const disabled=busy.has(p.id) || p.state==='starting' || p.state==='closing';
       const unavailable=p.engine!=='privacy160' || !runtime?.privacy160;
-      return <tr key={p.id} aria-label={p.name}>
+      return <tr key={p.id} aria-label={p.name} className={selectedIds.has(p.id)?'profile-row-selected':undefined}>
+         <td><input type="checkbox" aria-label={'Selecionar '+p.name} checked={selectedIds.has(p.id)} onChange={e=>toggleSelected(p.id,e.target.checked)}/></td>
         <th scope="row"><div className="profile-name"><button type="button" className="favorite-star" aria-label={favoriteIds.has(p.id)?`Retirar ${p.name} dos favoritos`:`Adicionar ${p.name} aos favoritos`} aria-pressed={favoriteIds.has(p.id)} title={favoriteIds.has(p.id)?'Retirar dos favoritos':'Adicionar aos favoritos'} onClick={()=>setPreferences(pref=>toggleFavorite(pref,p.id))}>{favoriteIds.has(p.id)?'★':'☆'}</button><i aria-hidden="true">{p.name.charAt(0).toUpperCase()}</i><div><strong>{p.name}</strong>
         <button className="identity-link" disabled={disabled} aria-label="Identidade" onClick={()=>edit(p.id,p.engine==='privacy160'?'Hardware e Fingerprint':'Navegador')}>{p.observation?'Identidade medida':'Identidade pendente'}</button></div></div>{p.problem && <small className="danger">{p.problem}</small>}</th>
         <td><button className="cell" disabled={disabled} aria-label="Proxy" onClick={()=>edit(p.id,'Proxy')} title={p.proxy?.error}>{!p.proxy?'Sem proxy':p.proxy.error?'Com erro':p.proxy.scheme.toUpperCase()}</button></td>
@@ -391,12 +423,19 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
         <td><div className="row-actions"><button disabled={disabled || (!p.open && unavailable)} onClick={()=>act(p.id,()=>p.open ? api.close(p.id) : api.openNormal(p.id))}>{p.open ? 'Fechar' : 'Abrir'}</button>
         <button className="tool" disabled={disabled} title="Editar" aria-label="Editar" onClick={()=>edit(p.id)}><ActionIcon name="edit"/></button>
         <button className="tool" disabled={disabled || p.engine!=='privacy160'} title="Duplicar" aria-label="Duplicar" onClick={()=>act(p.id,async()=>{await api.duplicate(p.id);setNotice('Perfil duplicado.');})}><ActionIcon name="copy"/></button>
-        <button className="tool danger" disabled={disabled || p.open} title="Excluir" aria-label="Excluir" onClick={()=>act(p.id,async()=>{if(await api.remove(p.id)) setNotice('Perfil excluído.');})}><ActionIcon name="remove"/></button></div></td></tr>;
+        <button className="tool danger" disabled={disabled || p.open} title="Excluir" aria-label="Excluir" onClick={()=>setDeleteTargets([p.id])}><ActionIcon name="remove"/></button></div></td></tr>;
     })}</tbody></table>{!result.length && <div className="empty"><div className="empty-art" aria-hidden="true"><div/><i>+</i></div><h2>{!loaded?(error?'Catálogo indisponível':'Carregando perfis…'):profiles.length?'Nenhum perfil encontrado':'Nenhum perfil de navegador ainda'}</h2>
     <p>{profiles.length?'Revise a busca e os filtros selecionados.':'Crie seu primeiro perfil para navegar com sessões independentes, proxy e preferências personalizadas.'}</p>
     {loaded && !!profiles.length && <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button>}{loaded && !profiles.length && <><button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}>+ Criar primeiro perfil</button><div className="empty-features"><span><TabIcon tab="Geral"/>Perfis separados</span><span><TabIcon tab="Proxy"/>Suporte a proxies</span><span><TabIcon tab="Privacidade e Rede"/>Controles de privacidade</span></div></>}</div>}</div></div>
     {loaded && profiles.length>0 && <p className="catalog-count">{result.length} de {profiles.length} {profiles.length===1?'perfil':'perfis'} · {countOpen} em execução</p>}
     {pages>1 && <nav aria-label="Páginas"><button disabled={!current} onClick={()=>setPage(current-1)}>Anterior</button>{current+1} de {pages}<button disabled={current+1===pages} onClick={()=>setPage(current+1)}>Próxima</button></nav>}</>}
+    {deleteTargets && <div className="studio-delete-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!deleting)setDeleteTargets(null);}}><section className="studio-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="studio-delete-title" aria-describedby="studio-delete-detail">
+      <div className="studio-delete-symbol" aria-hidden="true">!</div>
+      <h2 id="studio-delete-title">{deleteTargets.length===1?'Excluir este perfil?':'Excluir '+deleteTargets.length+' perfis?'}</h2>
+      <p id="studio-delete-detail">Esta ação remove os dados locais de navegação e as configurações dos perfis selecionados. Não será possível desfazê-la.</p>
+      <div className="studio-delete-summary">{deleteTargets.map(id=>profiles.find(p=>p.id===id)?.name).filter(Boolean).slice(0,8).map((name,i)=><span key={i}>{name}</span>)}{deleteTargets.length>8&&<span>e mais {deleteTargets.length-8} perfis</span>}</div>
+      <div className="studio-delete-actions"><button type="button" autoFocus disabled={deleting} onClick={()=>setDeleteTargets(null)}>Cancelar</button><button type="button" className="studio-delete-confirm" disabled={deleting} onClick={()=>void confirmDelete()}>{deleting?'Excluindo…':deleteTargets.length===1?'Excluir perfil':'Excluir '+deleteTargets.length+' perfis'}</button></div>
+    </section></div>}
     {editor && (editor.id===null || profiles.some(p=>p.id===editor.id)) && <Editor groups={groupNames} openCreated={id=>void act(id,()=>api.openNormal(id))} profile={profiles.find(p=>p.id===editor.id) ?? null} runtime={runtime} initial={editor.tab}
       done={saved=>{setEditor(undefined);if(saved)setNotice('Configuração salva.');}}/>}
     </section></>;
