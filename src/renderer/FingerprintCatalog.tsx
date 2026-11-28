@@ -25,7 +25,7 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
   const pages=Math.max(1,Math.ceil(matches.length/100));
   const currentPage=Math.min(page,pages-1);
   const visible=result?.manualOnly?matches.slice(currentPage*100,(currentPage+1)*100):matches;
-  return <div className="campo"><label>Fingerprint do catálogo<select aria-label="Fingerprint do catálogo" value={choice?.mode??'none'} disabled={!result && !error} onChange={e=>{
+  return <div className="campo"><label>Fingerprint do catálogo<select aria-label="Fingerprint do catálogo" value={choice?.mode??'none'} disabled={!result} onChange={e=>{
     const mode=e.target.value;onChange(mode==='manual'?{mode,id:'',...(result?.manualOnly?{source:'expanded' as const}:{})}:mode==='auto'?{mode,...(result?.manualOnly?{source:'expanded' as const}:{})}:undefined);
   }}><option value="none">Usar configuração do perfil</option><option value="auto">Fingerprint automática</option><option value="manual">Fingerprint manual</option></select></label>
     {!result && !error && <small>Conferindo catálogo e motor antes da seleção…</small>}
