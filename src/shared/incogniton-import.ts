@@ -10,6 +10,7 @@ export function csvReferencePrivacy(identity:IdentitySettings):IdentitySettings 
   return validateIdentity({
     ...base,version:1,mode:'manual',webRTC:'altered',
     noise:['canvas','audio'],individualNoise:['canvas','audio'],
+    fineNoise:undefined,canvasStep:undefined,audioBits:undefined,
     restrictions:(base.restrictions??[]).filter(x=>x!=='canvasReadback'&&x!=='offlineAudio'&&x!=='webgpu'),
     graphics:undefined,graphicsPreset:undefined,localWebgl:undefined,
     maskWebgl:undefined,webglLabels:undefined,nativeWebglInfo:true
