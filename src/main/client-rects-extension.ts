@@ -13,7 +13,7 @@ import { randomBytes } from 'node:crypto';
 
 /** Pin only Studio's action in this Chromium user-data directory. Never
  * edit the OS registry, enterprise policies, or other Chrome profiles. */
-async function pinStudioBadge(folder:string,extensionPath:string){
+async function pinStudioBadge(folder:string,extensionPath:string,profileName:string){
   // Manifest "key" determines this ID. Never guess from a Windows path.
   const id=studioBadgeId;
   void extensionPath;
@@ -29,9 +29,28 @@ async function pinStudioBadge(folder:string,extensionPath:string){
   if(!ext||typeof ext!=='object'||Array.isArray(ext))throw Error('Perfil: extensões inválidas.');
   const pinned=(ext.pinned_extensions??=[]) as unknown;
   if(!Array.isArray(pinned)||!pinned.every(x=>typeof x==='string'))throw Error('Perfil: lista de extensões fixadas inválida.');
-  if(!pinned.includes(id)){
-    pinned.push(id);
-    await replaceFile(prefsPath,JSON.stringify(prefs));
+  if(!pinned.includes(id))pinned.push(id);
+  // Chrome's native avatar/profile menu uses its own profile name as well.
+  // Keep the identity specific to this user-data directory.
+  const profile=(prefs.profile??={}) as Record<string,unknown>;
+  if(!profile||typeof profile!=='object'||Array.isArray(profile))throw Error('Perfil: identificação nativa inválida.');
+  profile.name=profileName;
+  profile.using_default_name=false;
+  await replaceFile(prefsPath,JSON.stringify(prefs));
+  const statePath=join(folder,'Local State');
+  let localState:string|undefined;
+  try{localState=await readFile(statePath,'utf8');}
+  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  if(localState!==undefined){
+    const data=JSON.parse(localState) as Record<string,unknown>;
+    const profiles=data.profile as Record<string,unknown>|undefined;
+    const cache=profiles?.info_cache as Record<string,unknown>|undefined;
+    const current=cache?.Default as Record<string,unknown>|undefined;
+    if(current&&typeof current==='object'&&!Array.isArray(current)){
+      current.name=profileName;
+      current.is_using_default_name=false;
+      await replaceFile(statePath,JSON.stringify(data));
+    }
   }
 }
 
@@ -122,7 +141,7 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
     const chars=Array.from(profileName.trim()).slice(0,3).join('').toUpperCase();
     const badge='chrome.action.setBadgeBackgroundColor({color:"#705cce"});chrome.action.setBadgeText({text:'+JSON.stringify(chars)+'});';
     await replaceFile(join(path,'profile-badge.js'),badge);
-    await pinStudioBadge(folder,path);
+    await pinStudioBadge(folder,path,profileName);
   }
   await replaceFile(join(path,'manifest.json'),JSON.stringify(manifest));
   return path;
