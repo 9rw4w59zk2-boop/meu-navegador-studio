@@ -9,6 +9,7 @@ import { contarPorSistema } from '../../../shared/advanced/sorteio'
 import { normalizeSite } from '../../../shared/advanced/site-url'
 import { SiteInput } from '../SiteInput'
 import { RESUMO_PRIVACIDADE } from './PredefinicoesPrivacidade'
+import { AJUSTES_REFERENCIA_NORMAL } from '../../../shared/advanced/privacidade'
 
 type CriacaoPc = { pcId: string; pcNome: string; progresso: ProgressoCriacao; iniciadoEm: number }
 
@@ -562,7 +563,9 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
   const faltaEscolher = !!favoritoInicial && !origemConfiguracao
   const predefinicoes = cfg?.predefinicoesPrivacidade ?? []
   const predefinicaoSelecionada = o.privacidade === 'personalizada'
-    ? predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
+    ? JSON.stringify(o.ajustesPrivacidade) === JSON.stringify(AJUSTES_REFERENCIA_NORMAL)
+      ? 'referencia-normal-qa'
+      : predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
     : o.privacidade ?? 'anonimo'
   const escolherPrivacidade = (id: string) => {
     if(id==='pool-auto'||id==='pool-manual'){
@@ -572,6 +575,10 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
       return;
     }
     privacidadeAlterada.current = true
+    if (id === 'referencia-normal-qa') {
+      muda({privacidade:'personalizada',ajustesPrivacidade:{...AJUSTES_REFERENCIA_NORMAL}})
+      return
+    }
     const p = predefinicoes.find(item => item.id === id)
     if (p) muda({ privacidade:'personalizada', ajustesPrivacidade: {...p.ajustes} })
     else if (id === 'padrao' || id === 'anonimo') muda({ privacidade:id, ajustesPrivacidade:undefined })
@@ -757,6 +764,7 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
             <option value="anonimo">Privacidade reforçada</option>
             <optgroup label="Catálogo de compatibilidade"><option value="pool-auto">Fingerprint automática</option><option value="pool-manual">Fingerprint manual</option></optgroup>
             <option value="padrao">Padrão do Chromium</option>
+            <option value="referencia-normal-qa">Referência Normal (teste, combinar com fingerprint)</option>
             {predefinicoes.map(item=><option value={item.id} key={item.id}>{item.nome} (minha predefinição)</option>)}
             {predefinicaoSelecionada === 'personalizada-salva' && <option value="personalizada-salva">Personalizada salva no favorito</option>}
           </select>
