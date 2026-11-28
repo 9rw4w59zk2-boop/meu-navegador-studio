@@ -366,6 +366,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const favoriteCount=profiles.filter(p=>favoriteIds.has(p.id)).length;
   function resetFilters(){setSearch('');setStateFilter('');setEngineFilter('');setFavoritesOnly(false);setGroup(null);setPage(0);}
   const countOpen=profiles.filter(p=>p.state==='open').length;
+  const countFavorite=profiles.filter(p=>preferences.favorites.includes(p.id)).length;
   function edit(id:string|null,tab:Tab='Geral'){setEditor({id,tab});}
   function filter(value:string|null){setGroup(value);setPage(0);setSection('Perfis');}
   const groupNames=[...groups.keys()].sort(collator.compare);
@@ -380,9 +381,12 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     {diagnostic?.open&&<button type="button" className="secondary" disabled={diagnosticBusy} onClick={()=>void act(diagnostic.id,()=>api.close(diagnostic.id))}>Fechar perfil</button>}</div></div>;
   return <>
     <section className="profiles" data-section={section}>{section==='Perfis' ? <h1 className="catalog-accessible-title">Perfis de navegação</h1> : <div className="catalog-overview"><h1>{section}</h1></div>}<header className="catalog-head">
-      {section==='Perfis' ? <nav className="group-tabs" aria-label="Filtros por grupo"><button aria-pressed={activeGroup===null} onClick={()=>filter(null)}>Todos os perfis</button>
-    <button onClick={()=>setSection('Grupos')}>Meus grupos</button>
-        {groupNames.map(g=><button key={g} aria-pressed={activeGroup===g} onClick={()=>filter(g)}>{g||'Sem grupo'}</button>)}</nav> : <p className="section-nav-note">{section==='Grupos'?'Organize os perfis por projeto.':section==='Biblioteca de proxies'?'Endereços e rotas dos seus perfis.':section==='Extensões'?'Acesso às extensões de cada perfil.':'Preferências e recuperação da central.'}</p>}
+      {section==='Perfis' ? <nav className="group-tabs premium-profile-tabs" aria-label="Visualização de perfis">
+        <button aria-pressed={activeGroup===null && stateFilter==='' && !favoritesOnly} onClick={()=>{filter(null);setStateFilter('');setFavoritesOnly(false);}}>Todos ({profiles.length})</button>
+        <button aria-pressed={stateFilter==='open' && !favoritesOnly} onClick={()=>{setStateFilter('open');setFavoritesOnly(false);setGroup(null);setPage(0);}}>Abertos ({countOpen})</button>
+        <button aria-pressed={favoritesOnly} onClick={()=>{setFavoritesOnly(true);setStateFilter('');setGroup(null);setPage(0);}}>Favoritos ({countFavorite})</button>
+        <button onClick={()=>setSection('Grupos')}>Grupos</button>
+      </nav> : <p className="section-nav-note">{section==='Grupos'?'Organize os perfis por projeto.':section==='Biblioteca de proxies'?'Endereços e rotas dos seus perfis.':section==='Extensões'?'Acesso às extensões de cada perfil.':'Preferências e recuperação da central.'}</p>}
       {section==='Perfis' && <div className="profile-import-actions">
         <button type="button" className="secondary" disabled={!runtime||importing}
           onClick={async()=>{
@@ -411,12 +415,12 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     <label className="filter-control"><ActionIcon name="sort"/><select aria-label="Ordenar perfis" value={preferences.order} onChange={e=>{setPreferences(p=>({...p,order:e.target.value as ProfileOrder}));setPage(0);}}><option value="name">Nome (A–Z)</option><option value="group">Grupo (A–Z)</option><option value="created">Mais recentes</option><option value="updated">Última edição</option></select></label>
     <div className="workspace-view-tools"><button type="button" className="view-favorite" aria-pressed={favoritesOnly} onClick={()=>{setFavoritesOnly(v=>!v);setPage(0);}}><span aria-hidden="true">★</span> Favoritos ({favoriteCount})</button>
     <label>Motor<select aria-label="Filtrar por motor" value={engineFilter} onChange={e=>{setEngineFilter(e.target.value as EngineFilter);setPage(0);}}><option value="">Todos</option><option value="privacy160">Chromium 160</option><option value="electron">Electron</option></select></label>
-    <span className="profile-scroll-indicator">Rolagem contínua · {result.length} perfis</span>
+    <span className="profile-scroll-indicator">{result.length} perfis · role a lista</span>
     <label className="favorites-first"><input type="checkbox" checked={preferences.favoritesFirst} onChange={e=>{setPreferences(p=>({...p,favoritesFirst:e.target.checked}));setPage(0);}}/> Favoritos primeiro</label>
     <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button></div></div></details></div>
     {preferencesError&&<p role="status">Preferências não puderam ser salvas neste ambiente. As mudanças valem apenas nesta sessão.</p>}
     <div className="profile-bulk-toolbar">
-      <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar página</label>
+      <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar lista filtrada</label>
       <button type="button" className="secondary" disabled={!result.length} onClick={selectFiltered}>Selecionar todos os filtrados ({result.length})</button>
       <span className="profile-bulk-count">{selectedProfiles.length} selecionado(s)</span>
       <button type="button" className="secondary" disabled={!selectedProfiles.length} onClick={()=>setSelectedIds(new Set())}>Limpar seleção</button>
