@@ -21,9 +21,10 @@ function missingDirectory(error:NodeJS.ErrnoException):undefined {
 }
 
 /** Called for a closed profile, before launching its browser. */
-export async function prepareClientRectsExtension(folder: string, enabled = true, relay?:RtcRelay, deviceName?:string): Promise<string|undefined> {
+export async function prepareClientRectsExtension(folder: string, enabled = true, relay?:RtcRelay, deviceName?:string, profileName?:string): Promise<string|undefined> {
   const rtc = validateRtcRelay(relay);
   if(deviceName!==undefined && !/^[A-Za-z0-9-]{1,15}$/.test(deviceName)) throw Error('Alias de mídia inválido.');
+  if(profileName!==undefined && (!profileName.trim() || profileName.length>120 || /[\x00-\x1f\x7f]/.test(profileName)))throw Error('Nome do perfil inválido para a identificação.');
   const physicalFolder = process.platform === 'win32' ? await realpath(folder) : folder;
   const compact = join(folder, 'cr');
   const standard = join(folder, 'studio-client-rects');
@@ -36,11 +37,11 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
       const owned = compactEntry.isDirectory() && !compactEntry.isSymbolicLink() &&
         await readFile(join(compact,'.studio-owner'),'utf8').catch(missingDirectory) === 'client-rects-v1';
       if (owned) path = compact;
-      else if (needsCompact && (enabled || rtc || deviceName)) throw Error('Client Rects: diretório compacto ocupado.');
+      else if (needsCompact && (enabled || rtc || deviceName || profileName)) throw Error('Client Rects: diretório compacto ocupado.');
     } else if (needsCompact) path = compact;
   }
   const existing = await lstat(path).catch(missingDirectory);
-  if (!existing && !enabled && !rtc && !deviceName) return undefined;
+  if (!existing && !enabled && !rtc && !deviceName && !profileName) return undefined;
   if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
     throw Error('Client Rects: diretório da extensão inválido.');
   if (!existing) {
@@ -51,10 +52,14 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
   const file = process.platform === 'win32' && join(await realpath(path), 'client-rects.js').length >= 260
     ? 'r.js' : 'client-rects.js';
   const manifest = {
-    manifest_version: 3, name: 'Meu Navegador Studio — Client Rects', version: '1.0.0',
+    manifest_version: 3, name: 'Meu Navegador Studio — Identificação', version: '1.0.0',
     description: 'Redução de precisão de geometria; preserva o layout.',
     content_scripts: [{matches:['http://*/*','https://*/*'],all_frames:true,match_about_blank:true,
       run_at:'document_start',world:'MAIN',js:[file]}],
+    ...(profileName?{
+      action:{default_title:'Perfil: '+profileName,default_popup:'profile.html'},
+      background:{service_worker:'profile-badge.js'}
+    }:{})
   };
   // An existing unpacked extension can persist across launches. Replace its
   // script with an inert file when the user switches back to native geometry.
@@ -79,6 +84,16 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
   const rtcScript = rtc ? ';('+installRtcRelay.toString()+')('+JSON.stringify(rtc)+');' : '';
   const mediaScript=deviceName?';('+installMediaDeviceLabelAlias.toString()+')('+JSON.stringify(deviceName)+');':'';
   await replaceFile(join(path,file),script+'\n'+rtcScript+'\n'+mediaScript);
+  if(profileName){
+    const safe=profileName.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+    const popup='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:14px system-ui;background:#202132;color:#f6f5ff;min-width:230px;max-width:360px;margin:0;padding:18px}small{color:#a6a6be}strong{display:block;overflow-wrap:anywhere;font-size:17px;margin-top:6px}</style></head><body><small>Meu Navegador Studio · Perfil atual</small><strong>'+safe+'</strong></body></html>';
+    await replaceFile(join(path,'profile.html'),popup);
+    // A small always-visible badge is possible only after the extension is
+    // pinned by the user; Chrome does not permit force-pinning toolbar actions.
+    const chars=Array.from(profileName.trim()).slice(0,3).join('').toUpperCase();
+    const badge='chrome.action.setBadgeBackgroundColor({color:"#705cce"});chrome.action.setBadgeText({text:'+JSON.stringify(chars)+'});';
+    await replaceFile(join(path,'profile-badge.js'),badge);
+  }
   await replaceFile(join(path,'manifest.json'),JSON.stringify(manifest));
   return path;
 }
