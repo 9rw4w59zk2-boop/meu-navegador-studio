@@ -41,3 +41,15 @@ test('sem precisão mas com fuso do proxy não bloqueia navegação',()=>{
     country_code:'GB',timezone:'Europe/London'}),policy);
   assert.equal(v.position,undefined);assert.equal(v.zone,'Europe/London');
 });
+
+test('content types do serviço regional incluem GeoIP2 e rejeitam HTML',async()=>{
+  const output=await build({entryPoints:['src/main/normal-region.ts'],bundle:true,
+    platform:'node',format:'cjs',write:false});
+  const m={exports:{}};
+  new Function('module','exports','require',output.outputFiles[0].text)(m,m.exports,createRequire(import.meta.url));
+  const accepts=m.exports.isRegionJsonContentType;
+  assert.equal(accepts('application/json; charset=utf-8'),true);
+  assert.equal(accepts('application/vnd.maxmind.com-city+json; charset=UTF-8; version=2.1'),true);
+  assert.equal(accepts('application/vnd.maxmind.com-insights+json'),true);
+  assert.equal(accepts('text/html'),false);
+});

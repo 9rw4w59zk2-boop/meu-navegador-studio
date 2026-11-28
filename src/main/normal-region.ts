@@ -8,6 +8,10 @@ import type {Credentials} from './proxy-credentials';
 import type {ProxyEndpoint} from '../shared/proxy';
 import type {IpRegionPolicy} from '../shared/identity';
 
+export function isRegionJsonContentType(contentType:string|undefined):boolean {
+  return /^application\/(?:json|vnd\.maxmind\.com-(?:city|insights)\+json)(?:\s*;|$)/i.test(contentType??'');
+}
+
 // No profile cookies, redirects or scripts. CONNECT sends the observer's name to the proxy.
 export async function normalRegion(policy:IpRegionPolicy,language:string|undefined,endpoint?:ProxyEndpoint,credentials?:Credentials,dns?:string){
   if(policy.requireProxy&&!endpoint)throw Error('Identidade regional: o proxy obrigatório está indisponível.');
@@ -22,7 +26,7 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
         if(response.statusCode!==200){
           reject(Error('Identidade regional: serviço regional devolveu HTTP '+response.statusCode+'.'));response.destroy();return;
         }
-        if(!/^application\/json\b/i.test(response.headers['content-type']??'')){
+        if(!isRegionJsonContentType(response.headers['content-type'])){
           reject(Error('Identidade regional: o observador não devolveu JSON.'));response.destroy();return;
         }
         const chunks:Buffer[]=[];let length=0;
