@@ -1,9 +1,10 @@
 import {app} from 'electron';
 import {join} from 'node:path';
-import {stat,lstat,readFile,realpath} from 'node:fs/promises';
+import {lstat,readFile,realpath} from 'node:fs/promises';
 import pinned from '../../resources/engine-packages/bundled.json';
 import current from '../../resources/engine-packages/privacy160-releases.json';
 import {primaryExecutable} from './primary-engine-path';
+import {catalogMeasurementStamp} from './catalog-measurement-stamp';
 import {measurePool,poolDigest,type CatalogExpectation} from './fingerprint-pool';
 import {selectEntries,type CatalogChoice,type PoolResult,type PoolHardware,type CatalogGraphics} from '../shared/fingerprint-pool';
 
@@ -41,7 +42,7 @@ export async function checkCatalog(key:unknown,workspace:'normal'|'advanced'='no
   if(!release)throw Error('Catálogo disponível apenas para os perfis do Chromium 160.0.8176.0 incluído.');
   const binary=await realpath(primary?primaryExecutable():join(app.getPath('userData'),'managed-engines',release.id,release.executable));
   const source=await catalogSource();
-  const info=await stat(binary),stamp=info.size+':'+info.mtimeMs+':'+(source.expectation?.sha256??poolDigest),
+  const stamp=await catalogMeasurementStamp(binary,source.file,source.expectation?.sha256??poolDigest),
     keyForMode=binary+(primary?'/primary':'/compat')+'/'+workspace,previous=measured.get(keyForMode);
   if(previous?.stamp===stamp)return previous.result;
   const result=measurePool(source.file,binary,release.version,false,primary,source.expectation);
