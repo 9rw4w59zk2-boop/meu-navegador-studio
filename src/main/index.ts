@@ -11,7 +11,7 @@ import {cpuLimits,memoryLimits} from '../shared/identity';
 import {endpointOf} from './proxy-manager';
 import { app, BrowserWindow, dialog, ipcMain, protocol, Tray, Menu, type IpcMainInvokeEvent } from 'electron';
 import { openSync, existsSync, mkdirSync } from 'node:fs';
-import {writeFile} from 'node:fs/promises';
+import {writeFile,readFile,stat} from 'node:fs/promises';
 import {normalizeCatalogExport} from '../shared/catalog-export';
 import { execFile } from 'node:child_process';
 import { dirname, join } from 'node:path';
@@ -31,6 +31,7 @@ import { ProfileStore } from './profile-store';
 import { ProfileManager } from './profile-manager';
 import { log } from './log';
 import {checkCatalog} from './catalog-session';
+import {parseIncognitonCsv} from '../shared/incogniton-import';
 import {auditIdentityPolicy,compareIdentityPolicies} from './identity-policy-audit';
 import {assessAdvancedWebGLBatch} from './advanced-webgl-report';
 import type {WebGLNativeProbe} from './advanced-webgl-probe';
@@ -90,6 +91,39 @@ async function start() {
   });
   const store = new ProfileStore(join(base,'perfis.sqlite'),'normal');
   const profiles = new ProfileManager(store, changed);
+  ipcMain.handle('normal:import-incogniton-csv',async(event)=>{
+    const parent=trustedWindow(event);
+    const selected=await dialog.showOpenDialog(parent,{
+      title:'Importar perfis Incogniton (CSV)',
+      properties:['openFile'],
+      filters:[{name:'Perfis CSV',extensions:['csv']}]
+    });
+    if(selected.canceled||selected.filePaths.length!==1)return null;
+    const file=selected.filePaths[0];
+    if(!file.toLowerCase().endsWith('.csv'))throw Error('Selecione um arquivo CSV.');
+    if((await stat(file)).size>3_000_000)throw Error('O CSV excede 3 MB.');
+    const parsed=parseIncognitonCsv(await readFile(file,'utf8'));
+    const sample=parsed.rows.slice(0,5).map(row=>row.name).join(', ');
+    const warning=parsed.ignoredColumns.length
+      ? 'Colunas adicionais não transferidas: '+parsed.ignoredColumns.join(', ').slice(0,450)+'.'
+      : 'Nenhuma coluna adicional identificada.';
+    const confirmation=await dialog.showMessageBox(parent,{
+      type:'warning',
+      title:'Confirmar importação Incogniton',
+      message:'Criar '+parsed.rows.length+' perfis novos no Modo Normal?',
+      detail:'Prévia: '+sample+(parsed.rows.length>5?'…':'')+'\n\n'
+        +'Serão importados nome, grupo (quando informado), fuso e política WebRTC compatíveis. '
+        +'Perfis com nome já existente serão ignorados. '
+        +'Não serão transferidos proxies, credenciais, cookies, sessões, histórico, extensões ou fingerprints proprietárias.\n\n'
+        +warning+'\n\nO arquivo original não será alterado.',
+      buttons:['Cancelar','Importar perfis'],defaultId:0,cancelId:0,noLink:true
+    });
+    if(confirmation.response!==1)return null;
+    const result=store.importIncogniton(parsed.rows);
+    changed();
+    return {created:result.created,skipped:result.skipped,unmapped:parsed.ignoredColumns};
+  });
+
   let advancedStore:ProfileStore|undefined,advancedProfiles:ProfileManager|undefined;
   const advancedUnavailable='O modo Avançado não conseguiu carregar seus dados. Os arquivos foram preservados; o modo Normal continua disponível.';
   try{
