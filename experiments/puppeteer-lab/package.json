@@ -1,0 +1,14 @@
+{
+  "name": "studio-puppeteer-lab",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Experimento isolado de Puppeteer; nao integra o Studio.",
+  "scripts": {
+    "test": "node --test smoke.test.mjs",
+    "smoke": "node smoke.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "25.19.0"
+  }
+}
