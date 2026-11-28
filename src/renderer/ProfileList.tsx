@@ -356,7 +356,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
             finally{setImporting(false);}
           }}>{importing?'Importando…':'Importar Incogniton (CSV)'}</button>
         <button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}><span aria-hidden="true" className="action-plus">+</span> Novo perfil</button>
-      </div>
+      </div>}
     </header>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {section==='Configurações' && <div className="utility-pane settings-container"><SettingsWorkspace overview={children} diagnostics={diagnosticPanel} technical={false}/></div>}
