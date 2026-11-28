@@ -224,8 +224,6 @@ export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):s
     return [choice.id];
   }
   if(choice?.mode!=='auto')throw Error('Escolha uma referência ou a seleção automática.');
-  if(result.manualOnly && n>10)
-    throw Error('Catálogo ampliado: máximo 10 referências automáticas distintas por lote.');
 
   // With individual hardware support, auto batches pick distinct CPU/RAM pairs
   // that already passed manualFieldPlan — never invent GPU fields, never treat
