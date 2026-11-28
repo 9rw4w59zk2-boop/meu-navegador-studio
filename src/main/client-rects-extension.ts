@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { installRtcRelay } from '../shared/rtc-relay-runtime';
@@ -6,6 +6,31 @@ import {validateRtcRelay,type RtcRelay} from '../shared/rtc-relay';
 import { installClientRectsNoise } from '../shared/client-rects-runtime';
 import { installMediaDeviceLabelAlias } from '../shared/media-label-runtime';
 import { randomBytes } from 'node:crypto';
+
+/** Pin only Studio's action in this Chromium user-data directory. Never
+ * edit the OS registry, enterprise policies, or other Chrome profiles. */
+async function pinStudioBadge(folder:string,extensionPath:string){
+  const physical=process.platform==='win32'?await realpath(extensionPath):extensionPath;
+  const normalized=process.platform==='win32'?physical.replace(/^[a-z]:/,m=>m.toUpperCase()):physical;
+  const digest=createHash('sha256').update(normalized,'utf8').digest('hex').slice(0,32);
+  const id=Array.from(digest).map(c=>String.fromCharCode(97+parseInt(c,16))).join('');
+  const dir=join(folder,'Default');
+  await mkdir(dir,{recursive:true});
+  const prefsPath=join(dir,'Preferences');
+  let source='{}';
+  try{source=await readFile(prefsPath,'utf8');}
+  catch(e){if((e as NodeJS.ErrnoException).code!=='ENOENT')throw e;}
+  const prefs=JSON.parse(source) as Record<string,unknown>;
+  if(!prefs||typeof prefs!=='object'||Array.isArray(prefs))throw Error('Perfil: preferências do Chromium inválidas.');
+  const ext=(prefs.extensions??={}) as Record<string,unknown>;
+  if(!ext||typeof ext!=='object'||Array.isArray(ext))throw Error('Perfil: extensões inválidas.');
+  const pinned=(ext.pinned_extensions??=[]) as unknown;
+  if(!Array.isArray(pinned)||!pinned.every(x=>typeof x==='string'))throw Error('Perfil: lista de extensões fixadas inválida.');
+  if(!pinned.includes(id)){
+    pinned.push(id);
+    await replaceFile(prefsPath,JSON.stringify(prefs));
+  }
+}
 
 async function replaceFile(path: string, text: string) {
   const temp = path + '.' + randomUUID() + '.tmp';
@@ -93,6 +118,7 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
     const chars=Array.from(profileName.trim()).slice(0,3).join('').toUpperCase();
     const badge='chrome.action.setBadgeBackgroundColor({color:"#705cce"});chrome.action.setBadgeText({text:'+JSON.stringify(chars)+'});';
     await replaceFile(join(path,'profile-badge.js'),badge);
+    await pinStudioBadge(folder,path);
   }
   await replaceFile(join(path,'manifest.json'),JSON.stringify(manifest));
   return path;
