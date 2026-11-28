@@ -760,7 +760,6 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
             quantity={o.quantidade} onChange={catalog=>muda({catalog})}/>
           <span className="dica">A seleção de fingerprint é independente da privacidade do perfil.</span>
         </div>
-        {o.catalog?.source==='expanded'&&o.quantidade>10&&<p role="alert">Para testar o catálogo ampliado, escolha de 1 a 10 perfis.</p>}
         <label className="campo">Região do perfil<select value={o.region?.mode??''} onChange={e=>muda({region:e.target.value?{mode:e.target.value as 'proxy'|'manual',language:'',zone:''}:undefined})}>
           <option value="">Manter configuração atual</option><option value="proxy">Consultar pelo proxy ao abrir</option><option value="manual">Configurar manualmente</option>
         </select></label>
