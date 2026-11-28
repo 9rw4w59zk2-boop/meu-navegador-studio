@@ -1,0 +1,135 @@
+/* Meu Navegador Studio — Minimal Premium, visual-only layer.
+   No changes to browser runtime, proxy authorization or stored profiles. */
+.workspace {
+  --base:#0e0c1a; --card:#171426; --card-raised:#211b32;
+  --field:#141222; --edge:#43304f; --line:#2b2539;
+  --ink:#f4effa; --soft:#c8bed4; --muted:#a69bb7; --accent:#ae48e8;
+  background:
+    radial-gradient(ellipse 35% 37% at 4% 80%, rgba(98,26,146,.18),transparent 85%),
+    radial-gradient(ellipse 47% 21% at 81% 10%,rgba(88,29,120,.19),transparent 83%),
+    linear-gradient(135deg,#120e22 0%,#0d0c19 60%,#130e1f 100%);
+}
+.workspace::before{box-shadow:none;opacity:.35;pointer-events:none}
+.workspace .app-strip{background:#130f20;border-bottom:1px solid #342742;color:#ded4eb}
+.workspace .studio-sidebar{
+  background:linear-gradient(155deg,#1b142b 0%,#171226 44%,#171224 100%);
+  border-right:1px solid #392b4b;
+  box-shadow:inset -1px 0 rgba(255,255,255,.02);
+}
+.workspace .studio-sidebar .wordmark{padding:8px 8px 12px}
+.workspace .studio-sidebar .wordmark img{width:44px;height:44px}
+.workspace .studio-sidebar .wordmark strong{font-size:16px;font-weight:650;letter-spacing:-.3px}
+.workspace .studio-sidebar .wordmark small{font-size:14px;color:#d781f4;font-weight:550}
+.workspace .studio-sidebar .side-link{
+  min-height:44px;border-radius:10px;padding-inline:13px;
+  color:#cbbfdc;font-weight:520;transition:background .12s,color .12s;
+}
+.workspace .studio-sidebar .side-link.selected{
+  border-color:#8e51ac80;color:#fcf5ff;
+  background:linear-gradient(112deg,#603073db,#3a2557cc);
+  box-shadow:inset 0 1px rgba(241,204,255,.12),0 3px 13px rgba(10,4,22,.2)
+}
+.workspace .studio-sidebar .side-link:hover:not(.selected){background:#38274a99}
+.workspace .mode-switch{border:1px solid #433350;background:#151021}
+.workspace .mode-switch button[aria-pressed=true]{background:#573075;color:white;border-color:#8a50a6}
+.workspace .side-foot{background:#20182b;border:1px solid #443250;border-radius:12px;padding:12px 11px}
+.workspace .workspace-heading{margin:12px 0 23px;padding:4px 0 4px;align-items:flex-start}
+.workspace .workspace-heading .workspace-kicker{font-size:10px;letter-spacing:.12em;color:#bb83dc}
+.workspace .workspace-heading h1{font-size:clamp(25px,2.3vw,35px);font-weight:590;letter-spacing:-.85px;color:#f8f3ff}
+.workspace .workspace-heading p{color:#c2b6cd;font-size:13.5px;max-width:850px;line-height:1.55}
+.workspace .workspace-heading .scope-chip{background:#241832;border-color:#644076;color:#cfade7}
+.workspace .normal-surface .catalog-head{border-bottom:1px solid #392b46;min-height:53px;margin-bottom:13px}
+.workspace .premium-profile-tabs{gap:15px;align-items:stretch;overflow-x:auto;max-width:100%}
+.workspace .premium-profile-tabs button{
+  min-height:50px;padding:0 13px;color:#cbbfd5;font-size:14px;
+  background:transparent;border:0;border-bottom:2px solid transparent;white-space:nowrap;
+}
+.workspace .premium-profile-tabs button[aria-pressed=true]{
+  color:#fff;border-bottom:3px solid #ca5de9;background:linear-gradient(0deg,rgba(120,58,145,.14),transparent 83%);
+  border-radius:0;font-weight:650;
+}
+.workspace .premium-profile-tabs button:hover{background:#3a264a44;color:white}
+.workspace .profile-import-actions{align-self:center}
+.workspace .profile-import-actions .primary-action{
+  background:linear-gradient(125deg,#a83fdc,#7920b9);
+  color:white;border:1px solid #c05ee8;
+  box-shadow:inset 0 1px #ffe7ff35,0 4px 18px #6b238044;
+  border-radius:10px;min-height:41px;
+}
+.workspace .catalog .filters{padding:11px 0 15px}
+.workspace .catalog .search-box{max-width:560px}
+.workspace .catalog .filters input[type=search]{
+  border:1px solid #54405e;background:#191428;color:#f6ecff;
+  box-shadow:inset 0 1px #ffffff08;border-radius:11px;height:42px;
+}
+.workspace .catalog .filters input[type=search]:focus{border-color:#bc68e5;box-shadow:0 0 0 3px #a34dd02b}
+.workspace .catalog .filter-menu>summary{border:1px solid #51405e;background:#262036;color:#e3d9ef;border-radius:10px}
+.workspace .profile-bulk-toolbar{
+  margin:7px 0 12px;min-height:45px;gap:12px;
+  background:linear-gradient(105deg,#231930,#20172b);
+  border:1px solid #43314e;border-radius:11px;padding:9px 13px;
+}
+.workspace .profile-bulk-toolbar .profile-bulk-count{color:#cbb3dc;font-weight:550}
+.workspace .profile-bulk-toolbar button:not(.profile-bulk-danger){background:transparent;border-color:#5b4569;color:#dfcbe9}
+.workspace .profile-bulk-toolbar .profile-bulk-danger{background:#552b39;border-color:#aa5262;color:#ffcbd2}
+.workspace .profile-bulk-toolbar .profile-bulk-danger:hover:not(:disabled){background:#793645;color:white}
+.workspace .profile-scroll-registry{
+  max-height:min(66vh,780px);
+  border:1px solid #403047;background:#13101e;
+  border-radius:13px;
+  box-shadow:0 8px 35px rgba(4,2,12,.24);
+}
+.workspace .profile-scroll-registry table{font-size:12.5px;min-width:920px}
+.workspace .profile-scroll-registry thead th{
+  background:#292238;color:#e2d7ea;font-weight:580;
+  border-bottom:1px solid #483651;padding:13px 12px;
+}
+.workspace .profile-scroll-registry tbody{background:#171322}
+.workspace .profile-scroll-registry tbody tr{
+  border-bottom:1px solid #30243d;transition:background .12s;
+}
+.workspace .profile-scroll-registry tbody tr:hover{background:#3b29472c}
+.workspace .profile-scroll-registry tbody td,.workspace .profile-scroll-registry tbody th{padding:12px 11px;color:#e7dfed}
+.workspace .profile-scroll-registry tbody tr.profile-row-open{
+  background:#4128509c;box-shadow:inset 3px 0 #bf62e1;
+}
+.workspace .profile-scroll-registry tbody tr.profile-row-open:hover{background:#512b60a1}
+.workspace .profile-scroll-registry .profile-name strong{font-weight:650;color:#faf4ff;letter-spacing:.02px}
+.workspace .profile-scroll-registry .profile-name i{
+  border-radius:50%;width:34px;height:34px;
+  background:linear-gradient(135deg,#68358b,#34214d);
+  border:1px solid #824aa4;color:#f6e7ff;
+}
+.workspace .profile-scroll-registry .badge.open{color:#a7f1b9;border:1px solid #2a9764;background:#15462b}
+.workspace .profile-scroll-registry .badge.closed{color:#c1b7ce;border:1px solid #393148;background:#2a2539}
+.workspace .profile-scroll-registry .badge.error{color:#ffb9bf;border:1px solid #934457;background:#45232e}
+.workspace .profile-scroll-registry .profile-browser-version{background:transparent;border:0;padding:2px 3px;color:#d4c9dc;font-weight:650}
+.workspace .profile-scroll-registry .profile-proxy-type{color:#aaebbc}
+.workspace .profile-scroll-registry .profile-proxy-endpoint{color:#dfd7e8}
+.workspace .profile-scroll-registry .row-actions>button.profile-close-action{
+  background:#2c3c30;border:1px solid #4eaf72;color:#b7ffce;
+  box-shadow:inset 0 0 0 1px #3a6845;border-radius:9px;min-width:67px
+}
+.workspace .profile-scroll-registry .row-actions>button.profile-close-action:hover:not(:disabled){
+  background:#375a40;color:#fff;border-color:#66c18a
+}
+.workspace .profile-scroll-registry .row-actions>button.profile-open-action{
+  background:#35213f;border:1px solid #8953a4;color:#f2dafa;
+  border-radius:9px;min-width:67px
+}
+.workspace .profile-scroll-registry .row-actions>button.profile-open-action:hover:not(:disabled){
+  background:#603578;border-color:#c975e2;color:#fff
+}
+.workspace .profile-scroll-registry .row-actions .tool{color:#d2c5e0}
+.workspace .catalog-count{color:#bcb1c9;font-size:12px;margin:13px 0}
+.workspace .profile-scroll-registry tbody input[type=checkbox]{accent-color:#bc61e4}
+.workspace .studio-delete-dialog{background:#22182f;border-color:#76528e;box-shadow:0 30px 95px #09020ee8}
+@media(max-width:980px){
+ .workspace .workspace-heading h1{font-size:25px}
+ .workspace .premium-profile-tabs{gap:4px}
+ .workspace .premium-profile-tabs button{padding:0 8px;font-size:12.5px}
+ .workspace .profile-scroll-registry{max-height:62vh}
+}
+@media(prefers-reduced-motion:reduce){
+ .workspace .profile-scroll-registry tbody tr,.workspace .studio-sidebar .side-link{transition:none}
+}
