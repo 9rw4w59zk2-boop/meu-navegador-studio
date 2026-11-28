@@ -50,7 +50,7 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
       {result?.supportsIndividualHardware&&selected?.manual&&<small>{selected.manual.issues.length?selected.manual.issues.join(' · '):individual?
         'Ao criar este perfil, a página poderá ler até '+selected.manual.requested.cpu+' CPU e '+selected.manual.requested.memory+' GiB.':
         'Nesta tela a referência conserva as políticas de hardware do perfil.'}</small>}
-      {result&&quantity>result.distinct&&choice?.mode==='auto'&&<small role="status">O lote pede {quantity} perfis, mas há {result.distinct} {result.distinct===1?'configuração disponível':'configurações disponíveis'} para seleção automática. Tamanhos de janela diferentes não aumentam esse total.</small>}
+      {result&&quantity>result.distinct&&choice?.mode==='auto'&&<small role="status">Há {result.distinct} combinações distintas de hardware, mas registros individuais do catálogo podem compartilhar CPU/RAM. O Studio selecionará registros compatíveis sem exigir hardware exclusivo para cada perfil.</small>}
       {result&&quantity>1&&choice?.mode==='manual'&&<small>Para escolher um registro específico, crie um perfil por vez.</small>}
       {result&&Object.keys(result.counts).length>0&&<details><summary>Motivos de exclusão</summary><ul>{Object.entries(result.counts).map(([why,n])=><li key={why}>{why} · {n}</li>)}</ul></details>}
     </>}
