@@ -288,6 +288,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [busy,setBusy]=useState<Set<string>>(new Set());
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
+  const [importing,setImporting]=useState(false);
   const api=window.desktop.profiles;
   useEffect(()=>{try{localStorage.setItem(workspacePreferenceKey,JSON.stringify(preferences));setPreferencesError(false);}catch{setPreferencesError(true);}},[preferences]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{
@@ -343,7 +344,19 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
       {section==='Perfis' ? <nav className="group-tabs" aria-label="Filtros por grupo"><button aria-pressed={activeGroup===null} onClick={()=>filter(null)}>Todos os perfis</button>
     <button onClick={()=>setSection('Grupos')}>Meus grupos</button>
         {groupNames.map(g=><button key={g} aria-pressed={activeGroup===g} onClick={()=>filter(g)}>{g||'Sem grupo'}</button>)}</nav> : <p className="section-nav-note">{section==='Grupos'?'Organize os perfis por projeto.':section==='Biblioteca de proxies'?'Endereços e rotas dos seus perfis.':section==='Extensões'?'Acesso às extensões de cada perfil.':'Preferências e recuperação da central.'}</p>}
-      {section==='Perfis' && <button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}><span aria-hidden="true" className="action-plus">+</span> Novo perfil</button>}
+      {section==='Perfis' && <div className="profile-import-actions">
+        <button type="button" className="secondary" disabled={!runtime||importing}
+          onClick={async()=>{
+            setImporting(true);setError('');setNotice('');
+            try{
+              const result=await window.desktop.importIncognitonCsv();
+              if(result)setNotice('Incogniton: '+result.created+' perfis importados; '+result.skipped+
+                ' nomes já existentes ignorados. Verifique proxy, cookies e configurações antes de abrir.');
+            }catch(err){setError(message(err));}
+            finally{setImporting(false);}
+          }}>{importing?'Importando…':'Importar Incogniton (CSV)'}</button>
+        <button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}><span aria-hidden="true" className="action-plus">+</span> Novo perfil</button>
+      </div>
     </header>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {section==='Configurações' && <div className="utility-pane settings-container"><SettingsWorkspace overview={children} diagnostics={diagnosticPanel} technical={false}/></div>}
