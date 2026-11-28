@@ -15,6 +15,7 @@ import { ProxyManager, endpointOf } from './proxy-manager';
 import { promptCredentials, seal } from './proxy-credentials';
 import { IdentityManager } from './identity-manager';
 import {applyCatalogWindow,applyPoolHardware} from '../shared/fingerprint-pool';
+import {applyNormalCatalogGraphics} from '../shared/normal-catalog-graphics';
 import { assertRouteCompatible, validateIdentity } from '../shared/identity';
 
 export class ProfileManager {
@@ -167,6 +168,10 @@ export class ProfileManager {
         // explicit presentation or launch preference already set by the user.
         if(receipt.hardware && identity.mode==='manual' && !identity.display && !identity.launchFlags?.length)
           identity=applyCatalogWindow(identity,receipt.windowSize);
+        if(receipt.trial){
+          if(this.store.workspace!=='normal')throw Error('Catálogo ampliado exclusivo do Modo Normal.');
+          identity=applyNormalCatalogGraphics(identity,receipt.graphics);
+        }
       }
       const pin=settings.requiredChromium;
       if(pin){
