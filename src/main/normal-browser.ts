@@ -15,6 +15,21 @@ function windows(action:string,binary:string,args:string[]){
     ['-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',join(__dirname,'../scripts/privacy160-process.ps1'),
       '-Action',action,'-Executable',binary,...args],{windowsHide:true,timeout:18000});
 }
+// Chromium creates database files several levels below user-data-dir. Some
+// Windows storage backends still fail on legacy MAX_PATH names.
+export async function nativeProfilePath(binary:string,folder:string):Promise<string>{
+  const databaseSuffix='Default/IndexedDB/https_example.local_0.indexeddb.leveldb/MANIFEST-000001';
+  if(process.platform!=='win32' || join(folder,databaseSuffix).length<260)return folder;
+  try {
+    const {stdout}=await windows('profilePath',binary,['-ProfileDirectory',folder]);
+    const candidate=stdout.trim();
+    if(candidate && join(candidate,databaseSuffix).length<260 &&
+        realpathSync.native(candidate).toLowerCase()===realpathSync.native(folder).toLowerCase())
+      return candidate;
+  } catch { /* Report the same actionable error when short names are unavailable. */ }
+  throw Error('Abertura normal: caminho longo demais para os bancos do Chromium e sem nome curto utilizável no Windows.');
+}
+
 export async function ensureIdle(binary:string,folder:string){
   if(process.platform!=='win32'){
     try{

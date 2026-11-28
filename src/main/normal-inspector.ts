@@ -17,7 +17,7 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
   const nonce=randomBytes(16).toString('hex');
   const rtc=localRtcSession(profile?.rtcRoute==='direct'||profile?.rtcRoute==='local-proxy');
   let closed=false;
-  let gate:{path:string;checked:boolean;target:string;full:boolean;realGL:boolean;webgl2Blocked:boolean;initial?:HeadersRead;finish:(ok:boolean)=>void}|undefined;
+  let gate:{phase:string;path:string;checked:boolean;target:string;full:boolean;realGL:boolean;webgl2Blocked:boolean;initial?:HeadersRead;finish:(ok:boolean)=>void}|undefined;
   const server=createServer(async(req,res)=>{
     const verification=gate && req.url===gate.path && (req.method==='GET'||req.method==='POST')?gate:undefined;
     const opened=gate?.checked && req.method==='POST' && req.url===gate.path+'/opened'?gate:undefined;
@@ -26,6 +26,7 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
         !['/'+token,'/'+token+'/agent','/'+token+'/agent.js'].includes(req.url??'')))){
       res.writeHead(404).end();return;
     }
+    if(verification)verification.phase='identificação do processo local';
     try{
       const pid=await loopbackClient(req.socket);
       if(!pid || !(await owners()).includes(pid)){res.writeHead(403).end();return;}
@@ -53,6 +54,7 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
       if(gate!==verification){res.writeHead(410).end();return;}
       const active=verification;
       if(req.method==='GET'){
+        active.phase='leitura das políticas pela página';
         active.initial=agentHeaders(req.headers);
         res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Accept-CH':acceptAgentHints,'Cache-Control':'no-store',
           'Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; frame-ancestors 'none'; connect-src 'self'; script-src 'nonce-"+nonce+"'"});
@@ -69,12 +71,16 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
         const chunks:Buffer[]=[];let bytes=0;
         for await(const chunk of req){bytes+=chunk.length;if(bytes>16384)throw Error();chunks.push(chunk);}
         const js=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+        active.phase='política WebRTC';
         if(gate!==active || (profile?.rtcRequested==='blocked' && js.rtcBlocked!==true))throw Error();
+        active.phase='política gráfica';
         if(active.realGL && (!Array.isArray(js.realGL) || js.realGL.length!==2 || js.realGL[0]!==true || js.realGL[1] !== (active.webgl2Blocked?null:true)))throw Error();
+        active.phase='versão e plataforma';
         verifyNativeAgent(compareAgent({profileId:id,engine:profile?.engine??'privacy160',version,executable:profile?.executable??'Privacy160',source:'versão verificada na abertura'},
           js,active.initial,agentHeaders(req.headers)),active.full);
         const inspectorTarget=active.target==='http://'+authority+'/'+token;
         active.checked=inspectorTarget;
+        active.phase='abertura da página final';
         const destination=inspectorTarget?active.target+'#confirmar-'+active.path.split('/').pop():active.target;
         res.writeHead(200,{'Content-Type':'application/json','Cache-Control':'no-store'}).end(JSON.stringify(destination));
         if(!inspectorTarget)active.finish(true);
@@ -104,7 +110,7 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
     const path='/'+token+'/verify/'+randomBytes(16).toString('hex');
     let settle!:(ok:boolean)=>void;
     const completed=new Promise<boolean>(resolve=>{settle=resolve;});
-    const active={path,checked:false,target,full,realGL,webgl2Blocked,finish(ok:boolean){
+    const active={phase:'primeira requisição do navegador',path,checked:false,target,full,realGL,webgl2Blocked,finish(ok:boolean){
       if(gate!==active)return;
       clearTimeout(timer);
       gate=undefined;
@@ -112,6 +118,6 @@ export async function serveNormalInspector(id:string,owners:()=>Promise<number[]
     }};
     const timer=setTimeout(()=>active.finish(false),45000);
     gate=active;
-    return {url:'http://'+authority+path,completed,cancel:()=>active.finish(false)};
+    return {url:'http://'+authority+path,completed,get phase(){return active.phase;},cancel:()=>active.finish(false)};
   },close(){closed=true;void rtc.close();gate?.finish(false);server.close();server.closeAllConnections();}};
 }

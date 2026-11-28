@@ -1,10 +1,20 @@
 param(
-  [Parameter(Mandatory)][ValidateSet('idle','ready','close','network')][string]$Action,
+  [Parameter(Mandatory)][ValidateSet('idle','ready','close','network','profilePath')][string]$Action,
   [Parameter(Mandatory)][string]$Executable,
   [int]$BrowserId,
   [string]$ProfileDirectory
 )
 $ErrorActionPreference = 'Stop'
+if ($Action -eq 'profilePath') {
+  # Preserve the leaf (profile UUID) when shortening the absolute path.
+  $fs = New-Object -ComObject Scripting.FileSystemObject
+  $folder = $fs.GetFolder($ProfileDirectory)
+  $candidate = [IO.Path]::Combine($folder.ParentFolder.ShortPath,$folder.Name)
+  if ($candidate.Length -ge $ProfileDirectory.Length) { $candidate = $folder.ShortPath }
+  [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+  [Console]::Write($candidate)
+  exit 0
+}
 if ($Action -eq 'idle') {
   if (!(Test-Path -LiteralPath $ProfileDirectory -PathType Container)) { exit 0 }
   $filesystem = New-Object -ComObject Scripting.FileSystemObject

@@ -1,12 +1,10 @@
 import assert from 'node:assert/strict';
-import {execFile} from 'node:child_process';
 import {once} from 'node:events';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import {join} from 'node:path';
 import {setTimeout as wait} from 'node:timers/promises';
-import {promisify} from 'node:util';
-import {isolatedStudio} from './isolated-studio.mjs';
+import {forwardSyntheticPage,isolatedStudio} from './isolated-studio.mjs';
 
 async function measure() {
   const limit=(probe,step)=>Promise.race([probe,new Promise((_,fail)=>setTimeout(()=>fail(Error('timeout '+step)),8000))]);
@@ -106,7 +104,7 @@ try {
             await profiles('setIdentity',id,idSettings);
             if(variant==='protected')await syntheticConsent(catalog,mode,id);
             await profiles('openNormal',id);
-            await promisify(execFile)(join(catalog,'managed-engines',engine,'chrome.exe'),['--user-data-dir='+join(catalog,'chromium160-profiles',id),url+path],{windowsHide:true,timeout:15000});
+            await forwardSyntheticPage(join(catalog,'managed-engines',engine,'chrome.exe'),join(catalog,'chromium160-profiles',id),url+path);
           }else{
             const ajustes={canvas:'off',audio:'off',webglImage:'off',webglMetadata:'off',fontes:'off',graficos:'off',hardware:'off',identidadeNormal:idSettings};
             const created=await advanced('criarEmMassa',{quantidade:1,nomeBase:path.slice(1),comecarDe:1,sistema:'windows',modoProxy:'nenhum',tipoProxy:'http',etiqueta:'QA',privacidade:'personalizada',ajustesPrivacidade:ajustes,abrirAoCriar:false});

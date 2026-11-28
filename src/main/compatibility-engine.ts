@@ -11,7 +11,7 @@ import {legacyVersionFor, prepareLegacyCopy, previousCompatibilityKeys} from './
 import {resumePackage,validateSource} from './engine-download.mjs';
 import privacy160 from '../../resources/engine-packages/privacy160-releases.json';
 import {ManagedPackages,type Release} from './managed-packages';
-import {ensureIdle,normalBrowser,type NormalBrowser} from './normal-browser';
+import {ensureIdle,nativeProfilePath,normalBrowser,type NormalBrowser} from './normal-browser';
 import {serveNormalInspector} from './normal-inspector';
 import {resolveGraphicsPreset} from '../shared/gpu-capabilities';
 import {ProfileStore,profileId} from './profile-store';
@@ -247,7 +247,8 @@ export class CompatibilityEngine {
             const startup=previous && !gate
               ? ['--restore-last-session',...(profile.home?[profile.home]:[])]
               : [gate?.url||profile.home||'about:blank'];
-            native=normalBrowser(this.binary,['--user-data-dir='+folder,'--no-first-run','--no-default-browser-check','--disable-sync',...route,
+            const launchFolder=await nativeProfilePath(this.binary,folder);
+            native=normalBrowser(this.binary,['--user-data-dir='+launchFolder,'--no-first-run','--no-default-browser-check','--disable-sync',...route,
               ...(profile.windowSize?['--window-size='+profile.windowSize.replace('x',',')]:[]),
               ...(profile.restricted?restrictions:[]),...(policy==='inherit'?[]:['--webrtc-ip-handling-policy='+policy]),...privacyFlags,
               ...(profile.fullUserAgent?['--disable-features=ReduceUserAgentMinorVersion']:[]),...startup],{...process.env},release);

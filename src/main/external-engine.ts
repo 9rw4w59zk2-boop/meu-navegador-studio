@@ -10,7 +10,7 @@ import {createReadStream} from 'node:fs';
 import {normalRegion,postRenewal} from './normal-region';
 import {applyScriptFonts,normalFont,normalLanguages,normalNetworkPreferences} from './normal-preferences';
 import {normalLayoutBinary} from './normal-runtime';
-import {checkNormalPolicies,ensureIdle,normalBrowser,type NormalBrowser} from './normal-browser';
+import {checkNormalPolicies,ensureIdle,nativeProfilePath,normalBrowser,type NormalBrowser} from './normal-browser';
 import { resolveGraphicsPreset, type ResolvedGraphicsPreset } from '../shared/gpu-capabilities';
 import {serveNormalInspector} from './normal-inspector';
 import {acquireSessionLock,type SessionLock} from './shared-session-lock';
@@ -200,7 +200,7 @@ export class ExternalEngine {
     return ['--proxy-server=' + scheme + '://' + host + ':' + port,
       '--proxy-bypass-list=<-loopback>' + (bypass ? ';' + bypass : ''), ...(!saved?[this.localPortFilter]:[])];
   }
-  private launchOptions(folder: string, route: string[], identity: IdentitySettings, purpose: 'navigation'|'utility' = 'navigation', rectsExtension?:string) {
+  private launchOptions(folder: string, route: string[], identity: IdentitySettings, purpose: 'navigation'|'utility' = 'navigation', rectsExtension?:string,profileKey=basename(folder)) {
     const profileSettings = identity.mode === 'manual' ? identity : undefined;
     // Utility processes keep Chromium's native language defaults when initializing Preferences.
     const manual = purpose === 'navigation' ? profileSettings : undefined;
@@ -268,7 +268,7 @@ export class ExternalEngine {
     if(manual?.individualNoise){
       for(const surface of manual.individualNoise){
         const feature=surface==='canvas'?'Privacy160CanvasPattern':'Privacy160AudioPattern';
-        features.push(feature+':key/'+profilePattern(basename(folder),surface));
+        features.push(feature+':key/'+profilePattern(profileKey,surface));
       }
     }
     if (noise.includes('audio')) features.push('Privacy160OfflineDither');
@@ -287,9 +287,10 @@ export class ExternalEngine {
     return {args,binary,env,manual,display,langs};
   }
   private async launch(folder:string,route:string[],identity:IdentitySettings,purpose:'navigation'|'utility'='navigation',backgroundArgs:string[]=[]){
+    const launchFolder=await nativeProfilePath(this.executable,folder);
     const rectsExtension=purpose==='navigation'
-      ? await prepareClientRectsExtension(folder, identity.mode==='manual' && !!identity.clientRectsNoise) : undefined;
-    const {args,binary,env,manual,display,langs}=this.launchOptions(folder,route,identity,purpose,rectsExtension);
+      ? await prepareClientRectsExtension(launchFolder, identity.mode==='manual' && !!identity.clientRectsNoise) : undefined;
+    const {args,binary,env,manual,display,langs}=this.launchOptions(launchFolder,route,identity,purpose,rectsExtension,basename(folder));
     const useCorrected=purpose==='navigation' && binary===this.executable && existsSync(join(dirname(binary),'../Privacy160-normal/normal-layout-region.json'));
     const realReadback=purpose==='navigation' && manual?.nativeWebglInfo && manual.noise?.includes('webglExport');
     const inPlace=binary!==legacyExecutable && binary===this.executable;
@@ -303,7 +304,7 @@ export class ExternalEngine {
     // Navigation attaches to the existing persistent browser context.
     void display;
     if(purpose==='utility'){
-      const context=await chromium.launchPersistentContext(folder,{executablePath:checkedBinary,chromiumSandbox:process.platform==='win32',ignoreDefaultArgs:true,
+      const context=await chromium.launchPersistentContext(launchFolder,{executablePath:checkedBinary,chromiumSandbox:process.platform==='win32',ignoreDefaultArgs:true,
         args:[...args,...backgroundArgs,...linuxArgs,'--remote-debugging-pipe','--headless=new','about:blank'],env,headless:false,
         viewport:null, timeout: 120000,
         ...(manual?.launchFlags?.includes('--force-dark-mode') ? {colorScheme:null} : {}),
@@ -417,7 +418,7 @@ export class ExternalEngine {
       return {version,executable:info[0]};
     }
     const version = info[2].match(/^160\.0\.8176\.0\b/)?.[0];
-    if (!version || canonical(info[0]) !== this.launchedExecutable.get(page.context()) || canonical(dirname(info[1])) !== canonical(folder))
+    if (!version || canonical(info[0]) !== this.launchedExecutable.get(page.context()) || !info[1] || canonical(realpathSync.native(dirname(info[1]))) !== canonical(realpathSync.native(folder)))
       throw new Error('Executável, versão ou diretório do Chromium 160 divergente.');
     return {version,executable:info[0]};
   }
@@ -506,8 +507,9 @@ export class ExternalEngine {
           referenceTimeZone:requested.referenceTimeZone??geo.zone??null};
       }
       validateRegionalLocale(effective);
-      const rectsExtension=await prepareClientRectsExtension(folder, effective.mode==='manual' && !!effective.clientRectsNoise);
-      const {args,binary:standard,env,manual}=this.launchOptions(folder,route,effective,'navigation',rectsExtension);
+      const launchFolder=await nativeProfilePath(this.executable,folder);
+      const rectsExtension=await prepareClientRectsExtension(launchFolder, effective.mode==='manual' && !!effective.clientRectsNoise);
+      const {args,binary:standard,env,manual}=this.launchOptions(launchFolder,route,effective,'navigation',rectsExtension,basename(folder));
       const layout=manual?.display?.layout,lang=manual?.languages[0],zone=manual?.referenceTimeZone;
       const useLabRuntime=standard===this.executable && existsSync(join(dirname(standard),'../Privacy160-normal/normal-layout-region.json'));
       const inPlace=standard!==legacyExecutable && standard===this.executable;
@@ -569,7 +571,7 @@ export class ExternalEngine {
       const native=entry.native=normalBrowser(binary,[...args,...(gate?[gate.url]:urls)],env,release);
       entry.bridge?.attachNative(native.networkOwners);
       await native.ready(!!gate);
-      if(gate && !await gate.completed)throw Error('Abertura normal: o navegador não confirmou as políticas solicitadas na página de verificação.');
+      if(gate && !await gate.completed)throw Error('Abertura normal: verificação pendente ou recusada ('+gate.phase+').');
       if(entry.closing || this.running.get(id)!==entry)throw Error('Janela fechada durante a inicialização.');
       if(gate && urls.length>1)await native.openVerifiedPages(urls.slice(1));
       if(restore)await writeFile(marker,'1',{encoding:'utf8'});
@@ -577,11 +579,11 @@ export class ExternalEngine {
       if(entry.state==='starting')entry.state='open';
       this.changed();
     }catch(error){
-      const message=error instanceof Error && /^(Abertura normal:|Bloqueio compartilhado:|Versão:|Abas:|O perfil exige|WebRTC:|Identidade regional:|Localização:|Configure um proxy|Proxy:)/.test(error.message)
+      const message=error instanceof Error && /^(Abertura normal:|Client Rects:|Bloqueio compartilhado:|Versão:|Abas:|O perfil exige|WebRTC:|Identidade regional:|Localização:|Configure um proxy|Proxy:)/.test(error.message)
         ? error.message:error instanceof Error && Object.values(proxyErrors).some(s=>s===error.message)?error.message:'Abertura normal: não foi possível confirmar a janela do perfil no Windows.';
       this.errors.set(id,message);
       try{await entry.native?.close();}catch{
-        entry.state='open';this.changed();throw Error(message+' Feche a janela pelo Windows.');
+        entry.state='error';this.changed();throw Error(message+' Feche a janela pelo Windows.');
       }
       release();throw Error(message);
     }
@@ -1218,6 +1220,7 @@ export class ExternalEngine {
     const entry = this.running.get(id);
     if (!entry || (expected && entry!==expected)) return;
     if (!entry.closing) {
+      const failedOpening=entry.state==='error';
       this.controlEvent('advanced-close-requested',entry,'owner-request');
       entry.state = 'closing'; this.changed();
       entry.closing = entry.ready.catch(() => {}).then(async () => {
@@ -1235,7 +1238,7 @@ export class ExternalEngine {
       }).catch((error:unknown) => {
         if (this.running.get(id) !== entry) return;
         entry.closing = undefined;
-        entry.state = 'open';
+        entry.state = failedOpening?'error':'open';
         this.changed();
         if(error instanceof Error && error.message.startsWith('Fechamento normal:'))throw error;
         throw new Error('Não foi possível fechar o perfil.');

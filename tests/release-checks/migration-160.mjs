@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {createHash,randomUUID} from 'node:crypto';
 import {createReadStream} from 'node:fs';
-import {cp,mkdir,readFile,readdir,stat,writeFile} from 'node:fs/promises';
+import {cp,mkdir,readFile,readdir,realpath,stat,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
 import {createServer} from 'node:http';
@@ -67,7 +67,14 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
       await writeFile(join(profile,'Preferences'),JSON.stringify({session:{restore_on_startup:1}}),{flag:'wx'});
     }
     const url='http://127.0.0.1:'+server.address().port+'/tab';
-    const flags=['--user-data-dir='+source,'--no-first-run','--no-default-browser-check','--disable-background-networking',
+    const shortPath=async path=>{
+      const {stdout}=await promisify(execFile)('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','RemoteSigned','-File',
+        resolve('scripts/privacy160-process.ps1'),'-Action','profilePath','-Executable',legacyBinary,'-ProfileDirectory',path],{windowsHide:true});
+      const candidate=stdout.trim();
+      assert.equal(await realpath(candidate),await realpath(path));
+      return candidate;
+    };
+    const flags=['--user-data-dir='+await shortPath(source),'--no-first-run','--no-default-browser-check','--disable-background-networking',
       '--proxy-server=http://127.0.0.1:9','--proxy-bypass-list=127.0.0.1'];
     const nativeOptions={stdio:'ignore',env:{...process.env,LOCALAPPDATA:root}};
     const nativeCommand=(pid,action)=>promisify(execFile)('powershell.exe',[
@@ -86,7 +93,18 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
     const netlog=join(root,'cookie-store-'+id+'.json');
     seeding=true;
     const quitControl=quitBrowser?['--remote-debugging-address=127.0.0.1','--remote-debugging-port=0']:[];
-    const seed=spawn(legacyBinary,[...flags,...quitControl,'--log-net-log='+netlog,url],nativeOptions);
+    const seed=spawn(legacyBinary,[...flags,...quitControl,'--enable-logging=stderr','--log-net-log='+netlog,url],{...nativeOptions,stdio:['ignore','ignore','pipe']});
+    let fatalSite='',tail='';
+    seed.stderr.setEncoding('utf8').on('data',chunk=>{
+      const text=tail+chunk;
+      const match=/FATAL:[^\r\n\]]*?([a-zA-Z0-9_]+\.(?:cc|cpp|h))[:(](\d{1,7})[)\]]/.exec(text);
+      if(match&&!fatalSite) {
+        fatalSite=match[1]+':'+match[2];
+        const diagnosis=/DCHECK failed: status == Status::kUninstalling \(\d+ vs\. \d+\)/.exec(text);
+        if(diagnosis)console.log('Assertiva nativa da origem sintética:',fatalSite,diagnosis[0]);
+      }
+      tail=text.slice(-256);
+    });
     const exited=once(seed,'exit');
     try{
       const deadline=Date.now()+20000;
@@ -106,7 +124,7 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
         }finally{liveDb?.close();}
       }
     }finally{
-      if(quitBrowser){
+      if(quitBrowser && seed.exitCode===null && seed.signalCode===null){
         // Browser.close requests an orderly application exit; scope this QA-only transport to the synthetic source.
         let ws;
         try{
@@ -120,9 +138,9 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
           ws.send(JSON.stringify({id:1,method:'Browser.close'}));
           assert.equal(await Promise.race([exited.then(()=>true),wait(15000,false,{ref:false})]),true,transportError?'O controle perdeu a conexão antes da saída confirmada.':'O Chromium de origem não confirmou a saída.');
         }finally{ws?.close();if(seed.exitCode===null)await nativeCommand(seed.pid,'close');}
-      }else await nativeCommand(seed.pid,'close');
+      }else if(seed.exitCode===null && seed.signalCode===null)await nativeCommand(seed.pid,'close');
       const [code,signal]=await exited;
-      assert.equal(code,0,'Origem sintética Chromium 159 encerrou com '+(typeof code==='number'?'0x'+(code>>>0).toString(16):String(signal))+'. Verificação de migração interrompida antes de interpretar o NetLog.');
+      assert.equal(code,0,'Origem sintética Chromium 159 encerrou com '+(typeof code==='number'?'0x'+(code>>>0).toString(16):String(signal))+(fatalSite?' em '+fatalSite:'')+'. Verificação de migração interrompida antes de interpretar o NetLog.');
       seeding=false;
     }
     assert.equal((await readFile(join(source,'Last Version'),'utf8')).trim(),expected.version);
@@ -159,7 +177,7 @@ try{await isolatedStudio(process.argv[2],async({open,close,root})=>{
     const reference=[];
     for(let pass=0;pass<2;pass++){
       const startControl=receipts.length;
-      const controlProcess=spawn(legacyBinary,['--user-data-dir='+control,...controlArgs,'--restore-last-session'],nativeOptions);
+      const controlProcess=spawn(legacyBinary,['--user-data-dir='+await shortPath(control),...controlArgs,'--restore-last-session'],nativeOptions);
       const controlExit=once(controlProcess,'exit');
       try{
         const deadline=Date.now()+25000;

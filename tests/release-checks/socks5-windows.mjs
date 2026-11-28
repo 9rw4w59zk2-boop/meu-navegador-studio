@@ -4,7 +4,7 @@ import {promisify} from 'node:util';
 import {join} from 'node:path';
 import {readdir} from 'node:fs/promises';
 import {setTimeout as wait} from 'node:timers/promises';
-import {isolatedStudio} from './isolated-studio.mjs';
+import {forwardSyntheticPage,isolatedStudio} from './isolated-studio.mjs';
 import {socksFixture} from './socks5-fixture.mjs';
 
 const binary=process.argv[2];
@@ -52,7 +52,7 @@ try {
   const managed=join(catalog,'managed-engines');
   const engine=join(managed,(await readdir(managed)).find(n=>n.startsWith('privacy160-')),'chrome.exe');
   const forward=async (tag,id=normal)=>{
-   try {await promisify(execFile)(engine,['--user-data-dir='+join(catalog,'chromium160-profiles',id),tag],{windowsHide:true,timeout:10000});}
+   try {await forwardSyntheticPage(engine,join(catalog,'chromium160-profiles',id),tag);}
    catch {throw Error('O Chromium não recebeu a navegação no perfil de teste.');}
   };
   async function checkNormal(tag,slot,direct=false){

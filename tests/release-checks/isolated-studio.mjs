@@ -60,3 +60,22 @@ export async function isolatedStudio(executablePath,run){
     }catch(error){console.warn(`QA encerrado; limpeza não concluída em ${root}: ${error.message}`);}
   }
 }
+
+export async function forwardSyntheticPage(binary,folder,url){
+  // Forward to the running singleton using its actual directory spelling (long or 8.3).
+  const inspect = `$ErrorActionPreference='Stop'
+    $fs=New-Object -ComObject Scripting.FileSystemObject
+    $target=$fs.GetFolder($env:QA_PROFILE_DIRECTORY).ShortPath
+    Get-CimInstance Win32_Process -Filter "Name='chrome.exe'" | ForEach-Object {
+      if($_.ExecutablePath -eq $env:QA_ENGINE_FILE -and $_.CommandLine -notmatch '(?:^|\\s)--type=' -and
+         $_.CommandLine -match '(?:"--user-data-dir=([^"]+)"|--user-data-dir="([^"]+)"|--user-data-dir=([^\\s"]+))') {
+        $dir=@($Matches[1],$Matches[2],$Matches[3]) -ne $null | Select-Object -First 1
+        if ($fs.GetFolder($dir).ShortPath -eq $target) { $dir }
+      }
+    }`;
+  const {stdout}=await promisify(execFile)('powershell.exe',['-NoProfile','-NonInteractive','-Command',inspect],
+    {windowsHide:true,env:{...process.env,QA_ENGINE_FILE:await realpath(binary),QA_PROFILE_DIRECTORY:folder}});
+  const runningFolder=stdout.trim();
+  assert.equal(await realpath(runningFolder),await realpath(folder));
+  await promisify(execFile)(binary,['--user-data-dir='+runningFolder,url],{windowsHide:true,timeout:15000});
+}

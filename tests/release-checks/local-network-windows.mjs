@@ -2,11 +2,9 @@ import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {once} from 'node:events';
 import {setTimeout as wait} from 'node:timers/promises';
-import {execFile} from 'node:child_process';
-import {promisify} from 'node:util';
 import {join} from 'node:path';
 import {readFile} from 'node:fs/promises';
-import {isolatedStudio} from './isolated-studio.mjs';
+import {forwardSyntheticPage,isolatedStudio} from './isolated-studio.mjs';
 
 const observed=new Map(),firstParty=new Map(),thirdParty=new Map();
 async function medirPagina() {
@@ -145,7 +143,9 @@ try{
     assert.equal(restored.deviceName,'STUDIO-QA');
     await profiles('openNormal',profile.id);
     const [engine]=JSON.parse(await readFile('resources/engine-packages/bundled.json','utf8'));
-    await promisify(execFile)(join(catalog,'managed-engines',engine,'chrome.exe'),['--user-data-dir='+join(catalog,'chromium160-profiles',profile.id),url+'/normal'],{windowsHide:true,timeout:15000});
+    const binary=join(catalog,'managed-engines',engine,'chrome.exe');
+    const folder=join(catalog,'chromium160-profiles',profile.id);
+    await forwardSyntheticPage(binary,folder,url+'/normal');
     await confirm('normal');await profiles('close',profile.id);
     const media={camera:'block',microphone:'block'};
     await profiles('setMedia',profile.id,media);
