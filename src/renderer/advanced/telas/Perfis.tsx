@@ -9,7 +9,6 @@ import { contarPorSistema } from '../../../shared/advanced/sorteio'
 import { normalizeSite } from '../../../shared/advanced/site-url'
 import { SiteInput } from '../SiteInput'
 import { RESUMO_PRIVACIDADE } from './PredefinicoesPrivacidade'
-import { AJUSTES_REFERENCIA_NORMAL } from '../../../shared/advanced/privacidade'
 
 type CriacaoPc = { pcId: string; pcNome: string; progresso: ProgressoCriacao; iniciadoEm: number }
 
@@ -563,22 +562,10 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
   const faltaEscolher = !!favoritoInicial && !origemConfiguracao
   const predefinicoes = cfg?.predefinicoesPrivacidade ?? []
   const predefinicaoSelecionada = o.privacidade === 'personalizada'
-    ? JSON.stringify(o.ajustesPrivacidade) === JSON.stringify(AJUSTES_REFERENCIA_NORMAL)
-      ? 'referencia-normal-qa'
-      : predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
+    ? predefinicoes.find(p => JSON.stringify(p.ajustes) === JSON.stringify(o.ajustesPrivacidade))?.id ?? 'personalizada-salva'
     : o.privacidade ?? 'anonimo'
   const escolherPrivacidade = (id: string) => {
-    if(id==='pool-auto'||id==='pool-manual'){
-      muda({catalog:id==='pool-auto'?{mode:'auto',source:'expanded'}:{mode:'manual',id:'',source:'expanded'},
-        ...(id==='pool-auto'?{quantidade:10,site:o.site?.trim()||'https://pixelscan.net/fingerprint-check',
-          abrirAoCriar:true,manterAtivas:true}:{})});
-      return;
-    }
     privacidadeAlterada.current = true
-    if (id === 'referencia-normal-qa') {
-      muda({privacidade:'personalizada',ajustesPrivacidade:{...AJUSTES_REFERENCIA_NORMAL}})
-      return
-    }
     const p = predefinicoes.find(item => item.id === id)
     if (p) muda({ privacidade:'personalizada', ajustesPrivacidade: {...p.ajustes} })
     else if (id === 'padrao' || id === 'anonimo') muda({ privacidade:id, ajustesPrivacidade:undefined })
@@ -762,15 +749,17 @@ function CriarEmMassa({ perfis, favoritos, favoritoInicial, aoAtualizarFavoritos
           <select aria-label="Privacidade do perfil" value={predefinicaoSelecionada} disabled={criando || iniciando}
             onChange={(e) => escolherPrivacidade(e.target.value)}>
             <option value="anonimo">Privacidade reforçada</option>
-            <optgroup label="Catálogo de compatibilidade"><option value="pool-auto">Fingerprint automática</option><option value="pool-manual">Fingerprint manual</option></optgroup>
             <option value="padrao">Padrão do Chromium</option>
-            <option value="referencia-normal-qa">Referência Normal (teste, combinar com fingerprint)</option>
             {predefinicoes.map(item=><option value={item.id} key={item.id}>{item.nome} (minha predefinição)</option>)}
             {predefinicaoSelecionada === 'personalizada-salva' && <option value="personalizada-salva">Personalizada salva no favorito</option>}
           </select>
           <span className="dica">Crie, edite ou defina seu próprio padrão em Configurações → Privacidade / Fingerprint.</span>
         </label>
-        {o.catalog&&<FingerprintCatalog workspace="advanced" engine="primary" choice={o.catalog} quantity={o.quantidade} onChange={catalog=>muda({catalog})}/>}
+        <div className="campo">
+          <FingerprintCatalog workspace="advanced" engine="primary" choice={o.catalog}
+            quantity={o.quantidade} onChange={catalog=>muda({catalog})}/>
+          <span className="dica">A seleção de fingerprint é independente da privacidade do perfil.</span>
+        </div>
         {o.catalog?.source==='expanded'&&o.quantidade>10&&<p role="alert">Para testar o catálogo ampliado, escolha de 1 a 10 perfis.</p>}
         <label className="campo">Região do perfil<select value={o.region?.mode??''} onChange={e=>muda({region:e.target.value?{mode:e.target.value as 'proxy'|'manual',language:'',zone:''}:undefined})}>
           <option value="">Manter configuração atual</option><option value="proxy">Consultar pelo proxy ao abrir</option><option value="manual">Configurar manualmente</option>
