@@ -21,18 +21,26 @@ export class ProxyManager {
   private readonly preparing = new Map<string, Promise<void>>();
   private readonly active = new Map<string, Route | null>();
   private readonly errors = new Map<string, string>();
+  private readonly verified = new Set<string>();
   constructor(private readonly store: ProfileStore, private readonly changed: () => void) {}
 
   views() {
     const views = this.store.proxyViews();
-    for (const [id, view] of views) view.error = this.errors.get(id);
+    for (const [id, view] of views){
+      view.error = this.errors.get(id);
+      view.health = view.error?'failed':this.verified.has(id)?'ok':'untested';
+    }
     return views;
   }
-  forget(id: string) { this.active.delete(id); this.errors.delete(id); }
+  forget(id: string) { this.active.delete(id); this.errors.delete(id); this.verified.delete(id); }
+  markTest(id:string,success:boolean){
+    if(success)this.verified.add(id);else this.verified.delete(id);
+    this.changed();
+  }
 
   status(id: string, error?: string) {
     if (this.errors.get(id) === error) return;
-    if (error) this.errors.set(id, error);
+    if (error){this.errors.set(id, error);this.verified.delete(id);}
     else this.errors.delete(id);
     this.changed();
   }
@@ -98,6 +106,7 @@ export class ProxyManager {
     const route=await this.prepareRoute(id,external,value,choice,prompt);
     if(!route)return false;
     const {endpoint,secret}=route;
+    this.verified.delete(id);
     if (external) {
       this.store.writeProxy(id, endpoint, secret);
       this.status(id);
@@ -190,6 +199,7 @@ export class ProxyManager {
         request.end();
       });
       this.status(id);
+      this.markTest(id,true);
       return { ip, latencyMs: Math.round(performance.now() - start) };
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : networkError;
