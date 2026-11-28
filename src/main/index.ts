@@ -31,6 +31,7 @@ import { ProfileStore } from './profile-store';
 import { ProfileManager } from './profile-manager';
 import { log } from './log';
 import {checkCatalog} from './catalog-session';
+import {auditIdentityPolicy,compareIdentityPolicies} from './identity-policy-audit';
 import {assessAdvancedWebGLBatch} from './advanced-webgl-report';
 import type {WebGLNativeProbe} from './advanced-webgl-probe';
 import type {ProxyAuth} from '../shared/proxy';
@@ -92,6 +93,42 @@ async function start() {
     advancedStore=new ProfileStore(join(advancedRoot,'perfis.sqlite'),'advanced');
     advancedProfiles=new ProfileManager(advancedStore,advancedChanged);
   }catch{log('advanced-catalog-unavailable');advancedStore?.close();advancedStore=undefined;}
+  ipcMain.handle('identity:compare-export',async(event)=>{
+    const parent=trustedWindow(event);
+    if(!advancedStore)throw Error('Catálogo do Avançado indisponível.');
+    const normal=store.list().filter(profile=>profile.engine==='privacy160').map(profile=>({
+      profileId:profile.id,name:profile.name,
+      policy:auditIdentityPolicy(store.identity(profile.id).requested)
+    }));
+    const advanced=advancedStore.list().filter(profile=>profile.engine==='privacy160').map(profile=>({
+      profileId:profile.id,name:profile.name,fingerprint:profile.catalogReference??null,
+      policy:auditIdentityPolicy(advancedStore!.identity(profile.id).requested)
+    }));
+    // Only compare a saved Normal reference configured with WebGL Mask.
+    // Do not silently substitute a declared-label or automatic identity.
+    const references=normal.filter(row=>row.policy.mode==='manual' && row.policy.webglMetadata==='mask');
+    const compared=advanced.map(row=>({
+      ...row,referenceAvailable:references.length>0,
+      differences:references.length?compareIdentityPolicies(references[0].policy,row.policy):null
+    }));
+    const decision=await dialog.showSaveDialog(parent,{
+      title:'Comparar políticas Normal e Avançado',
+      defaultPath:'Studio-comparacao-identidades-'+Date.now()+'.json',
+      filters:[{name:'JSON',extensions:['json']}]});
+    if(decision.canceled||!decision.filePath)return false;
+    if(!decision.filePath.toLowerCase().endsWith('.json'))throw Error('Use arquivo JSON.');
+    await writeFile(decision.filePath,JSON.stringify({
+      schema:'studio-identity-policy-comparison-v1',createdAt:new Date().toISOString(),
+      scope:'configurações salvas, não comprovação de aplicação no Chromium',
+      reference:references[0]??null,
+      referenceCandidates:references.map(x=>({profileId:x.profileId,name:x.name})),
+      normal,advanced:compared,
+      limitations:['Comparação documental das políticas salvas: não lê argumentos reais do processo.',
+        'Não mede superfícies do navegador nem atribui causa aos alertas Jungle/Diver.',
+        'A referência é o primeiro perfil Normal salvo com Mask; confirme se é o perfil usado no teste.']
+    },null,2)+'\n',{flag:'wx',mode:0o600});
+    return true;
+  });
   ipcMain.handle('catalog:export-test',async(event,workspace:unknown)=>{
     const parent=trustedWindow(event);
     if(workspace!=='normal'&&workspace!=='advanced')throw Error('Modo do relatório inválido.');
