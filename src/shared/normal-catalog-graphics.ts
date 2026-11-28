@@ -11,8 +11,8 @@ export type CatalogGraphicsConsistency={
 
 /** Read only catalog-provided unmasked labels. Never mutate the historical record
  * or invent WebGPU adapters / capabilities. Chromium160 applies WebGL strings via
- * Privacy160DeclaredWebGL. WebGPU identity is reduced with Privacy160ReduceGraphicsInfo
- * (limits/features stay real) so declared WebGL does not sit next to a full host GPU. */
+ * Privacy160DeclaredWebGL. WebGPU Real/Reduzido/Bloquear remains under the
+ * explicit identity preference, never rewritten by the catalog. */
 export function applyNormalCatalogGraphics(identity:IdentitySettings,graphics:CatalogGraphics|undefined):IdentitySettings {
   if(!graphics)throw Error('Fingerprint ampliada sem metadados WebGL.');
   if(identity.mode!=='manual')throw Error('A fingerprint de teste exige identidade manual.');
@@ -27,14 +27,13 @@ export function applyNormalCatalogGraphics(identity:IdentitySettings,graphics:Ca
   // Keep Canvas and Audio independently configured.
   const noise=identity.noise?.filter(item=>item!=='webglExport');
   const fineNoise=identity.fineNoise?.filter(item=>item!=='webglExport');
-  const webgpuBlocked=!!identity.restrictions?.includes('webgpu');
-  // compatible + webglLabels is rejected by validateIdentity. Declared labels
-  // previously cleared graphics to undefined → WebGPU "Real" (host NVIDIA Ampere
-  // while WebGL showed catalog AMD/Intel). That was the integration inconsistency.
-  const graphicsPolicy=webgpuBlocked?undefined:'reduced' as const;
+  // 'compatible' cannot coexist with declared labels. Do not silently override
+  // a user-selected policy; ask for an explicit choice instead.
+  if(identity.graphics==='compatible')
+    throw Error('WebGPU/Gráficos compatível não pode ser combinado com rótulos WebGL do catálogo. Ajuste a política antes de criar o perfil.');
   return validateIdentity({
     ...identity,
-    graphics:graphicsPolicy,
+    graphics:identity.graphics,
     nativeWebglInfo:undefined,
     localWebgl:undefined,
     maskWebgl:true,
@@ -55,7 +54,7 @@ export function diagnoseCatalogGraphicsConsistency(identity:IdentitySettings):Ca
     webgpuPolicy,
     contradictory,
     diagnosis:contradictory
-      ? 'WebGL declara rótulos do catálogo enquanto WebGPU permanece Real (adapter.info do motor/host). Em PCs multi-GPU isso é esperado do hardware, mas a política do Studio fica contraditória. Use WebGPU Reduzido (Privacy160ReduceGraphicsInfo) ou Bloquear — sem inventar adaptadores.'
+      ? 'WebGL apresenta rótulos do catálogo e WebGPU Real apresenta o adaptador nativo. Podem ser GPUs diferentes em sistemas multi-GPU; esta divergência é informativa e não altera a opção escolhida. Se desejar reduzir a divulgação, selecione WebGPU Reduzido manualmente.'
       : webgpuPolicy==='blocked'
         ? 'WebGL com rótulos declarados; WebGPU bloqueado (WebGPUService). Sem exposição de adapter.info.'
         : 'WebGL com rótulos declarados; WebGPU Reduzido (identidade do adaptador limitada, limites/recursos reais preservados).',
