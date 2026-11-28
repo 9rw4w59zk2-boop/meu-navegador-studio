@@ -124,5 +124,15 @@ try{
   const current=await advanced('obterConfig');assert.deepEqual(current.predefinicoesPrivacidade,config.predefinicoesPrivacidade);
   assert.equal(current.predefinicaoPrivacidadePadrao,presetId);assert.equal(await readFile(sentinel,'utf8'),marker);
   await cookies(folder,false);await stop();assert.equal(await integrity(),databases);
+  const files=[];
+  for(const e of await readdir(catalog,{recursive:true,withFileTypes:true})){
+    if(!e.isFile())continue;
+    const f=join(e.parentPath,e.name);
+    if(e.name.endsWith('.sqlite')||f===sentinel||(f.startsWith(folder+'\\')&&(e.name==='Cookies'||e.name==='Preferences'))){
+      files.push({file:relative(catalog,f),hash:await digest(f)});
+    }
+  }
+  assert.ok(files.some(x=>x.file.endsWith('\\Cookies')));
+  await writeFile(join(process.env.RUNNER_TEMP,'qa-preservation.json'),JSON.stringify(files));
   console.log('PASS: dois UUIDs, identidade, preset padrão, cookie HttpOnly persistente, localStorage, marcador em disco e integridade SQLite.');
 }finally{await stop();server.closeAllConnections();await new Promise(r=>server.close(r));}
