@@ -133,7 +133,7 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
     // could silently point to a different fingerprint.
     const sourceId=row && typeof row==='object' && !Array.isArray(row)
       ? (row as Record<string,unknown>).studioId : undefined;
-    const id=typeof sourceId==='string' && /^dolphin-\\d{4,6}$/.test(sourceId)
+    const id=typeof sourceId==='string' && /^dolphin-\d{4,6}$/.test(sourceId)
       ? sourceId : 'dolphin-'+String(index+1).padStart(4,'0');
     let windowSize:string|undefined,originalDifferences:string[]=[];
     const reasons:string[]=[];
