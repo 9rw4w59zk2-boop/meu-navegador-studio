@@ -11,7 +11,7 @@ export type IncognitonImportPreview={
   sourceRows:number;
 };
 
-function csvRecords(data:string):string[][] {
+function csvRecords(data:string,delimiter:','|';'):string[][] {
   const rows:string[][]=[];let row:string[]=[],field='',quoted=false,endedQuote=false;
   for(let i=0;i<data.length;i++){
     const c=data[i];
@@ -23,8 +23,8 @@ function csvRecords(data:string):string[][] {
     }
     if(c==='"' && !field && !endedQuote){quoted=true;continue;}
     if(c==='"' && (field||endedQuote))throw Error('CSV: aspas fora de um campo entre aspas.');
-    if(c===','||c===';'||c==='\n'||c==='\r'){
-      if(c===','||c===';'){row.push(field);field='';endedQuote=false;continue;}
+    if(c===delimiter||c==='\n'||c==='\r'){
+      if(c===delimiter){row.push(field);field='';endedQuote=false;continue;}
       row.push(field);field='';endedQuote=false;
       if(row.some(v=>v.trim()))rows.push(row);
       row=[];
@@ -53,18 +53,7 @@ function detectDelimiter(data:string):','|';' {
   return semicolons>commas?';':',';
 }
 function parseCsv(data:string):string[][]{
-  const delimiter=detectDelimiter(data);
-  // Safely normalize delimiter outside quoted fields only.
-  let normalized='',quoted=false;
-  for(let i=0;i<data.length;i++){
-    const c=data[i];
-    if(c==='"'){if(quoted&&data[i+1]==='"'){normalized+='""';i++;continue;}quoted=!quoted;normalized+=c;continue;}
-    normalized+=!quoted&&c===delimiter?',':c;
-    if(!quoted&&c!==delimiter&&c=== (delimiter===','?';':',')) {
-      // The opposite delimiter is ordinary text (important in names/notes).
-    }
-  }
-  return csvRecords(normalized);
+  return csvRecords(data,detectDelimiter(data));
 }
 
 const consumed=new Set(['profile_name','profile_group','group','profile_notes',
