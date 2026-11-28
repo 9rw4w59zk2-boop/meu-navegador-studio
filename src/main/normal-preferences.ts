@@ -15,6 +15,25 @@ async function replace(path:string,value:string){
   } finally {await unlink(temp).catch((err:NodeJS.ErrnoException)=>{if(err.code!=='ENOENT')throw err;});}
 }
 
+/** Chromium's own session manager handles tab URLs, back/forward history and
+ * pinned tabs. Do not touch its Sessions files; request restoration before
+ * spawning the browser, while its user-data directory is closed. */
+export async function normalSessionRestore(folder:string):Promise<void>{
+  const path=join(folder,'Default','Preferences');
+  await mkdir(dirname(path),{recursive:true});
+  const prefs=dictionary(JSON.parse(await read(path)??'{}'));
+  const current=prefs.session;
+  if(current!==undefined && (current===null || typeof current!=='object' || Array.isArray(current)))
+    throw Error('Abas: preferência de sessão inválida.');
+  const session=dictionary(current??{});
+  // 1 = continue where the user left off (Chromium native restore).
+  // This avoids resetting tabs to about:blank on every new launch.
+  if(session.restore_on_startup===1)return;
+  session.restore_on_startup=1;
+  prefs.session=session;
+  await replace(path,JSON.stringify(prefs));
+}
+
 // Called with the profile closed. Preserve the prior font or absence of its key.
 // Import the previous laboratory marker if the lab already applied this preference.
 export async function normalFont(folder:string,font:string|undefined,restoringForLab=false){
