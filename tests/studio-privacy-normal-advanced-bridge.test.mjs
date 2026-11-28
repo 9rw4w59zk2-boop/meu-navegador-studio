@@ -55,7 +55,7 @@ test('coordenadas por IP preservam consentimento e distinguem a incerteza do obs
   const row={ip:'192.0.2.1',latitude:0,longitude:0,timezone:{id:'UTC'}}
   const read=extra=>parseIpRegion(JSON.stringify({...row,...extra}),policy)
   assert.equal(read({}).estimate.accuracy,null)
-  assert.equal(read({}).position.accuracy,20_050_000)
+  assert.equal(read({}).position,undefined)
   assert.deepEqual(read({accuracy:45000}).position,{latitude:0,longitude:0,accuracy:45000})
   assert.throws(()=>read({latitude:91}))
   assert.throws(()=>read({accuracy:-1}))

@@ -11,16 +11,15 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
     if(typeof name!=='string' || !name || name.length>80 || /^[+-]/.test(name))throw Error('Fuso ausente.');
     zone=new Intl.DateTimeFormat('en',{timeZone:name}).resolvedOptions().timeZone;
   }
-  // ipwho.is supplies a city estimate without a measured uncertainty radius.
-  // Keep the unknown radius in the Inspector. For the Geolocation API, which
-  // requires metres, the maximum terrestrial surface distance is a safe bound.
+  // Keep the IP estimate for inspection. Only a reported uncertainty in metres
+  // can accompany a position delivered to a web page.
   const {latitude,longitude,accuracy}=data;
   const validCoordinates=Number.isFinite(latitude)&&Number.isFinite(longitude)&&Math.abs(latitude)<=90&&Math.abs(longitude)<=180;
   if (accuracy != null && (!Number.isFinite(accuracy) || accuracy <= 0 || accuracy > 21_000_000))
     throw Error('Identidade regional: precisão inválida no observador.');
   const estimate=validCoordinates?{latitude,longitude,accuracy:accuracy??null}:undefined;
-  const position=policy.location && estimate?{latitude,longitude,accuracy:accuracy??20_050_000}:undefined;
-  if(policy.location&&!position)throw Error('Identidade regional: coordenadas ausentes ou inválidas.');
+  const position=policy.location && estimate && typeof accuracy==='number'?{latitude,longitude,accuracy}:undefined;
+  if(policy.location&&!estimate)throw Error('Identidade regional: coordenadas ausentes ou inválidas.');
   let locale:string|undefined;
   if(policy.proxyLocale){
     const country=data.country_code;

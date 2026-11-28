@@ -433,11 +433,11 @@ export class ExternalEngine {
     this.changed();
     return entry.ready;
   }
-  private nativePosition(fix:{latitude:number; longitude:number; accuracy:number}) {
+  private nativePosition(fix:undefined|{latitude:number; longitude:number; accuracy:number}) {
     if(process.platform!=='win32' || this.executable===legacyExecutable ||
        !bundledRelease?.ipPosition)
       throw Error('Localização por IP na abertura normal exige o motor com suporte regional.');
-    return '--studio-ip-position='+[fix.latitude,fix.longitude,fix.accuracy].join(',');
+    return '--studio-ip-position='+(fix?[fix.latitude,fix.longitude,fix.accuracy].join(','):'unavailable');
   }
   private async regionFromRoute(id:string,identity:Extract<IdentitySettings,{mode:'manual'}>) {
     const policy=identity.ipRegion!;
@@ -491,7 +491,7 @@ export class ExternalEngine {
       let effective=identity;
       if(requested && regionPolicy){
         const geo=await this.regionFromRoute(id,requested);
-        if(geo.position)route.push(this.nativePosition(geo.position));
+        if(regionPolicy.location)route.push(this.nativePosition(geo.position));
         entry.regionCountry=geo.country;
         entry.regionPosition=geo.estimate;
         effective={...requested,languages:requested.languages.length?requested.languages:(geo.locale?[geo.locale]:[]),
@@ -717,6 +717,10 @@ export class ExternalEngine {
         observer:new URL(meta.requested.ipRegion.endpoint).origin,zone:region.zone??null,position:!!region.position,at:new Date().toISOString(),
         ...(region.locale && effective.mode==='manual'?{language:effective.languages[0]}:{})};
       await unlink(join(folder,'privacy160-normal-tabs')).catch((err:NodeJS.ErrnoException)=>{if(err.code!=='ENOENT')throw err;});
+      const useNativePosition=process.platform==='win32' && effective.mode==='manual' && !!effective.ipRegion?.location;
+      if(useNativePosition)route.push(this.nativePosition(region?.position));
+      else if(effective.mode==='manual' && effective.ipRegion?.location && !region?.position)
+        throw Error('Geolocalização: o serviço não informou a precisão em metros e este motor não suporta posição indisponível.');
       const context = entry.context = await this.launch(folder, meta.requested.mode==='manual' && meta.requested.titleFromProfile ? [...route,'--window-name='+profile.name] : route, effective,'navigation',entry.backgroundArgs);
       if(entry.lock?.lost)throw Error('Bloqueio compartilhado: conexão interrompida.');
       let released = false;
@@ -749,7 +753,7 @@ export class ExternalEngine {
         for(const origin of origins??[undefined])await controller.send('Browser.setPermission', {permission:{name:'geolocation'},origin,
           setting:geoPermission === 'allow' ? 'granted' : 'denied'});
       }
-      if(meta.requested.mode==="manual" && meta.requested.ipRegion?.location && region?.position) await context.setGeolocation(region.position);
+      if(!useNativePosition && meta.requested.mode==="manual" && meta.requested.ipRegion?.location && region?.position) await context.setGeolocation(region.position);
       // Advanced laboratory: open-and-stay. Full chrome:// / Browser.* CDP verification
       // has crashed Privacy160/CEF mid-check (abre e fecha).
       if(entry.mode==='laboratory'){

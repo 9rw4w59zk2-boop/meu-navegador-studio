@@ -10,6 +10,11 @@ import selfsigned from 'selfsigned';
 import {forwardSyntheticPage,isolatedStudio} from './isolated-studio.mjs';
 
 async function measurement(){
+  if(location.pathname.startsWith('/regional-only/')){
+    return new Promise(resolve=>navigator.geolocation.getCurrentPosition(
+      p=>resolve({geo:[p.coords.latitude,p.coords.longitude,p.coords.accuracy]}),
+      e=>resolve({geo:e.code}),{timeout:8000}));
+  }
   const devices=await navigator.mediaDevices.enumerateDevices();
   const graphics=['webgl','webgl2'].map(type=>{
     const gl=document.createElement('canvas').getContext(type);
@@ -40,7 +45,7 @@ try{
     {name:'basicConstraints',cA:true},{name:'subjectAltName',altNames:[{type:2,value:'geo.qa.invalid'}]}]});
   const geoPort=await listen(https.createServer({key:cert.private,cert:cert.cert},(req,res)=>{
     observerExits.push(req.socket.remoteAddress);
-    res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({ip:'192.0.2.10',latitude:42.44,longitude:19.26,country_code:'ME',timezone:{id:'Europe/Podgorica'}}));
+    res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify({ip:'192.0.2.10',latitude:42.44,longitude:19.26,...(req.url==='/measured'?{accuracy:45000}:{}),country_code:'ME',timezone:{id:'Europe/Podgorica'}}));
   }));
   const handler=async(req,res)=>{
     if(req.method==='POST'){
@@ -73,6 +78,35 @@ try{
     const adv=(m,...args)=>page.evaluate(([m,args])=>window.desktop.advanced.call(m,args),[m,args]);
     const [engine]=JSON.parse(await readFile('resources/engine-packages/bundled.json','utf8'));
     const bin=join(catalog,'managed-engines',engine,'chrome.exe');
+    if(process.argv.includes('--region-only')){
+      for(const advanced of [false,true]){
+        const id=await api(advanced,'create',{engine:'privacy160',name:'QA regional',home:'',group:'QA'});
+        await api(advanced,'setProxy',id,{scheme:'http',host:'127.0.0.1',port:proxyPort},'none');
+        const folder=join(catalog,...(advanced?['workspaces','advanced']:[]),'chromium160-profiles',id);
+        await mkdir(join(folder,'Default'),{recursive:true});
+        const origin='http://127.0.0.1:'+ports[0];
+        const key=origin+',*';
+        await writeFile(join(folder,'Default','Preferences'),JSON.stringify({profile:{content_settings:{exceptions:{
+          geolocation:{[key]:{setting:1}},geolocation_with_options:{[key]:{setting:{approximate:1,precise:1}}}
+        }}}}),{flag:'wx'});
+        for(const endpoint of ['measured','unknown']){
+          await api(advanced,'setIdentity',id,{version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',
+            ipRegion:{endpoint:'https://geo.qa.invalid:'+geoPort+'/'+endpoint,zone:true,requireProxy:true,location:true}});
+          const mark=observerExits.length;
+          const path='/regional-only/'+advanced+'/'+endpoint;
+          try{
+            await api(advanced,advanced?'openLaboratory':'openNormal',id);
+            await forwardSyntheticPage(bin,folder,origin+path);
+            const end=Date.now()+15000;
+            while(!records.has(path)&&Date.now()<end)await sleep(150);
+            assert.deepEqual(records.get(path)?.geo,endpoint==='measured'?[42.44,19.26,45000]:2,path);
+            assert.deepEqual(observerExits.slice(mark),['127.0.0.2']);
+            console.log(path,records.get(path).geo);
+          }finally{await api(advanced,'close',id);}
+        }
+      }
+      return;
+    }
     const labels={vendor:'QA Vendor',renderer:'QA Renderer',unmaskedVendor:'QA Adapter Vendor',unmaskedRenderer:'QA Adapter Renderer'};
     const identity={version:1,mode:'manual',languages:[],referenceTimeZone:null,webRTC:'inherit',geolocation:'ask',
       ipRegion:{endpoint:'https://geo.qa.invalid:'+geoPort+'/',zone:true,requireProxy:true,location:true},maskWebgl:true,webglLabels:labels,
@@ -135,7 +169,7 @@ try{
           if(i===2){assert.equal(data.permission,'prompt');assert.ok(data.devices.every(d=>!d.labeled));}
           else{
             assert.equal(data.permission,'granted');
-            assert.deepEqual(data.geo,[42.44,19.26,20050000],path+' localização');
+            assert.equal(data.geo,2,path+' localização');
             if(config.virtualAudio){
               for(const [kind,count] of Object.entries({videoinput:config.virtualCameras,audioinput:config.virtualAudio.inputs,audiooutput:config.virtualAudio.outputs}))
                 assert.equal(data.devices.filter(d=>d.kind===kind).length,count,path+' '+kind);

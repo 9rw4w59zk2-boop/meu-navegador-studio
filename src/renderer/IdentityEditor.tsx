@@ -489,7 +489,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
                 {locationPolicy==='allow' && <label>Origens HTTPS autorizadas por você<textarea value={geoSites} onChange={e=>setGeoSites(e.target.value)} placeholder="https://exemplo.com"/><small>Na abertura normal, informe um site HTTPS por linha. Outros sites mantêm suas permissões. A localização física depende do Windows. Sem sites, a permissão global exige Laboratório.</small></label>}
                 <More label="Região pela saída de rede">
                   <label><input type="checkbox" checked={locationIp} onChange={e=>{setLocationIp(e.target.checked);if(e.target.checked && !observer.trim())setObserver('https://ipwho.is/');}}/>Usar localização aproximada pela rota do perfil</label>
-                  {locationIp && <small>Estimativa por IP. Sem precisão informada pelo serviço, a página recebe um raio global de incerteza.</small>}
+                  {locationIp && <small>Estimativa por IP. Quando o serviço omite a precisão em metros, o site recebe “posição indisponível”.</small>}
                   {(zoneIp||locationIp||proxyLocale) && <><label>Serviço regional HTTPS<input required type="url" value={observer} onChange={e=>setObserver(e.target.value)}/></label>
                   <small>Ao abrir, o serviço receberá uma consulta pela rota do perfil. A permissão de cada site continua separada.</small></>}
                 </More>
