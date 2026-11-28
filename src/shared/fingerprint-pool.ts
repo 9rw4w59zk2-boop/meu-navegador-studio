@@ -35,6 +35,7 @@ export interface PoolResult {
   supportsIndividualHardware:boolean;
   manualRecords:number;manualPairs:number;manualIssues:Record<string,number>;
   counts:Record<string,number>; changes:Record<string,number>;
+  historicalMajorCounts:Record<string,number>;
   graphics:{texture:unknown;storage:unknown;interStageComponents:boolean;webglRenderer:string|null};
   measured?:EngineReading;
   records?:{id:string;windowSize?:string;reasons:string[];originalDifferences:string[]}[];
@@ -118,7 +119,7 @@ export function manualFieldPlan(e:CatalogEntry,m:EngineReading,supportsLimits:bo
 }
 
 export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNativeLimits=false):PoolResult{
-  const counts:Record<string,number>={},changes:Record<string,number>={},eligible:PoolResult['eligible']=[];
+  const counts:Record<string,number>={},changes:Record<string,number>={},historicalMajorCounts:Record<string,number>={},eligible:PoolResult['eligible']=[];
   const records:NonNullable<PoolResult['records']>=[];
   let originalMatches=0,manualRecords=0;
   const manualPairs=new Set<string>(),manualIssues:Record<string,number>={};
@@ -131,6 +132,8 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
     const reasons:string[]=[];
     try{
       const e=decodeEntry(row,id);
+      const sourceVersion=/\\bChrome\\/(\\d+)(?:\\.|\\b)/.exec(e.ua)?.[1] ?? 'desconhecida';
+      historicalMajorCounts[sourceVersion]=(historicalMajorCounts[sourceVersion]??0)+1;
       originalDifferences=assessEntry(e,m,allowNativeLimits);
       if(e.ua!==m.ua)changes['User-Agent histórico substituído pelo nativo']=(changes['User-Agent histórico substituído pelo nativo']??0)+1;
       if(e.cpu!==m.cpu||e.ram!==m.ram)changes['CPU ou RAM diferentes da medição nativa']=(changes['CPU ou RAM diferentes da medição nativa']??0)+1;
@@ -176,7 +179,7 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
   return {native,total:rows.length,version:m.version,eligible,
     distinct:allowNativeLimits?new Set(hardwareKeys).size:new Set(eligible.map(e=>e.configuration)).size,
     distinctWindows:new Set(eligible.map(e=>e.windowSize)).size,
-    supportsIndividualHardware:allowNativeLimits,originalMatches,manualRecords,manualPairs:manualPairs.size,manualIssues,counts,changes,graphics:{texture:m.gl.MAX_TEXTURE_SIZE??null,
+    supportsIndividualHardware:allowNativeLimits,originalMatches,manualRecords,manualPairs:manualPairs.size,manualIssues,counts,changes,historicalMajorCounts,graphics:{texture:m.gl.MAX_TEXTURE_SIZE??null,
       storage:m.gpu?.limits.maxStorageBufferBindingSize??null,
       interStageComponents:!!m.gpu && Object.hasOwn(m.gpu.limits,'maxInterStageShaderComponents'),
       webglRenderer:m.glRenderer},...(detailed?{records,measured:m}:{})};
