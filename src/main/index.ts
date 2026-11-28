@@ -100,7 +100,7 @@ async function start() {
     const records=await Promise.all(profiles.map(async p=>{
       const requested=target.identity(p.id).requested;
       let observed:unknown=null,observationStatus='perfil não medido';
-      if(manager && p.open){
+      if(manager){
         try{
           const context=manager.automationContext(p.id);
           const page=context.pages().find(x=>!x.isClosed() && x.url().startsWith('https://pixelscan.net/'))||
@@ -130,7 +130,7 @@ async function start() {
                 screen:{width:screen.width,height:screen.height},language:navigator.language,
                 timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone,userAgent:navigator.userAgent,
                 webdriver:navigator.webdriver,webgl:read('webgl'),webgl2:read('webgl2'),webgpu:gpu};
-            },{timeout:12000});
+            });
             observationStatus='medido por script local na página do perfil';
           }
         }catch{observationStatus='leitura indisponível no perfil aberto';}
@@ -140,7 +140,7 @@ async function start() {
         display:requested.mode==='manual'?requested.display:null,
         languages:requested.mode==='manual'?requested.languages:[],
         timeZone:requested.mode==='manual'?requested.referenceTimeZone:null,
-        webglLabels:requested.webglLabels??null,
+        webglLabels:requested.mode==='manual'?requested.webglLabels??null:null,
         graphics:requested.mode==='manual'?requested.graphics:null
       },observed,observationStatus};
     }));
