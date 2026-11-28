@@ -3,7 +3,7 @@ import {validateDisplay} from './display';
 
 type Fields = Record<string, unknown>;
 type Limits = Record<string, number | number[]>;
-export type CatalogChoice = {mode:'auto'} | {mode:'manual';id:string;source?:'expanded'};
+export type CatalogChoice = {mode:'auto';source?:'expanded'} | {mode:'manual';id:string;source?:'expanded'};
 export interface CatalogEntry {
   id:string; ua:string; platform:string; os:string; arch:string; cpu:number; ram:number;
   cpuMode:unknown; memoryMode:unknown;
@@ -224,7 +224,9 @@ export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):s
     return [choice.id];
   }
   if(choice?.mode!=='auto')throw Error('Escolha uma referência ou a seleção automática.');
-  if(result.manualOnly)throw Error('Catálogo ampliado: seleção automática desativada durante a homologação de um perfil.');
+  if(result.manualOnly && (choice.source!=='expanded'||n>10))
+    throw Error('Catálogo ampliado: máximo 10 referências automáticas distintas por lote.');
+
   // With individual hardware support, auto batches pick distinct CPU/RAM pairs
   // that already passed manualFieldPlan — never invent GPU fields, never treat
   // window-only differences as separate hardware identities.

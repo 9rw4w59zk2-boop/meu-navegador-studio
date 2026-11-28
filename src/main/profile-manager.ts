@@ -169,7 +169,6 @@ export class ProfileManager {
         if(receipt.hardware && identity.mode==='manual' && !identity.display && !identity.launchFlags?.length)
           identity=applyCatalogWindow(identity,receipt.windowSize);
         if(receipt.trial){
-          if(this.store.workspace!=='normal')throw Error('Catálogo ampliado exclusivo do Modo Normal.');
           identity=applyNormalCatalogGraphics(identity,receipt.graphics);
         }
       }

@@ -142,7 +142,7 @@ export class ProfileStore {
       profile TEXT PRIMARY KEY REFERENCES catalog_references(profile) ON DELETE CASCADE, size TEXT NOT NULL
     ) STRICT;
     CREATE TABLE IF NOT EXISTS experimental_catalog_slot (
-      slot INTEGER PRIMARY KEY CHECK(slot=1),
+      slot INTEGER PRIMARY KEY CHECK(slot BETWEEN 1 AND 10),
       profile TEXT NOT NULL UNIQUE REFERENCES profiles(id) ON DELETE CASCADE
     ) STRICT;
     CREATE TRIGGER IF NOT EXISTS delete_profile_catalog AFTER DELETE ON profiles
@@ -165,10 +165,11 @@ export class ProfileStore {
     // Inside ProfileStore.create() transaction: atomically reserve exactly
     // one Normal profile. A delete trigger releases the slot, even with FK OFF.
     if(receipt.trial){
-      if(this.workspace!=='normal')throw Error('Fingerprint ampliada só pode ser testada no Modo Normal.');
-      if(this.db.prepare('SELECT profile FROM experimental_catalog_slot WHERE slot=1').get())
-        throw Error('Já existe um perfil Normal de teste com o catálogo ampliado. Exclua-o antes de escolher outra fingerprint.');
-      this.db.prepare('INSERT INTO experimental_catalog_slot(slot,profile) VALUES(1,?)').run(profileId(id));
+      const occupied=new Set(this.db.prepare('SELECT slot FROM experimental_catalog_slot').all().map(row=>Number(row.slot)));
+      const max=this.workspace==='advanced'?10:1;
+      const slot=Array.from({length:max},(_,i)=>i+1).find(v=>!occupied.has(v));
+      if(slot===undefined)throw Error('Limite de '+max+' perfis ampliados neste modo.');
+      this.db.prepare('INSERT INTO experimental_catalog_slot(slot,profile) VALUES(?,?)').run(slot,profileId(id));
     }
     this.db.prepare('INSERT INTO catalog_references VALUES(?,?,?,?)').run(profileId(id),receipt.id,receipt.sha256,receipt.version);
     if(receipt.windowSize!==undefined){
@@ -323,7 +324,7 @@ export class ProfileStore {
   duplicate(id: unknown): string {
     const source = this.get(id);
     if(this.db.prepare('SELECT profile FROM experimental_catalog_slot WHERE profile=?').get(source.id))
-      throw Error('Não é possível duplicar o único perfil Normal com fingerprint ampliada enquanto o teste estiver em andamento.');
+      throw Error('Não é possível duplicar um perfil com fingerprint ampliada.');
     if(source.engine!=='privacy160')throw Error('Dados de perfil legado preservados. Crie um novo perfil Chromium 160.');
     const copy = randomUUID();
     const now = Date.now();

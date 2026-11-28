@@ -40,10 +40,7 @@ export async function checkCatalog(key:unknown,workspace:'normal'|'advanced'='no
   const release=current.find(x=>pinned.includes(x.id)&&(primary?x.id.startsWith('privacy160-'):x.id===key));
   if(!release)throw Error('Catálogo disponível apenas para os perfis do Chromium 160.0.8176.0 incluído.');
   const binary=await realpath(primary?primaryExecutable():join(app.getPath('userData'),'managed-engines',release.id,release.executable));
-  // The imported catalog is never visible or selectable in Advanced until the
-  // Normal-only pilot has been explicitly approved in a later release.
-  const source=workspace==='normal'?await catalogSource():
-    {file:join(app.getAppPath(),'resources/fingerprints/dolphin-fingerprints-pool.json'),expectation:undefined};
+  const source=await catalogSource();
   const info=await stat(binary),stamp=info.size+':'+info.mtimeMs+':'+(source.expectation?.sha256??poolDigest),
     keyForMode=binary+(primary?'/primary':'/compat')+'/'+workspace,previous=measured.get(keyForMode);
   if(previous?.stamp===stamp)return previous.result;
@@ -53,15 +50,13 @@ export async function checkCatalog(key:unknown,workspace:'normal'|'advanced'='no
 }
 export async function reserveReferences(key:string,choice:CatalogChoice|undefined,n:number,workspace:'normal'|'advanced'='normal'):Promise<CatalogReceipt[]>{
   if(choice===undefined||n===0)return [];
-  if(workspace==='advanced' && choice.mode==='manual' && choice.source==='expanded')
-    throw Error('Catálogo ampliado ainda não liberado para o modo Avançado.');
   const pool=await checkCatalog(key,workspace);
-  if(pool.manualOnly && (choice.mode!=='manual' || choice.source!=='expanded'))
-    throw Error('Escolha uma fingerprint ampliada no Modo Normal.');
+  if(pool.manualOnly && choice.source!=='expanded')
+    throw Error('Selecione o catálogo ampliado explicitamente.');
   if(!pool.manualOnly && choice.mode==='manual' && choice.source==='expanded')
     throw Error('O catálogo ampliado não está ativo neste modo.');
-  if(pool.manualOnly && (choice?.mode!=='manual' || n!==1))
-    throw Error('O catálogo ampliado está disponível apenas para um perfil manual por teste.');
+  if(pool.manualOnly && n>(workspace==='advanced'?10:1))
+    throw Error('Limite experimental: 1 Normal ou 10 Avançados por lote.');
   return selectEntries(pool,choice,n).map(id=>{
     const entry=pool.eligible.find(e=>e.id===id)!;
     return {id,sha256:pool.catalogDigest??poolDigest,version:pool.version,native:pool.native,hardware:entry.hardware,graphics:entry.graphics,windowSize:entry.windowSize,...(pool.manualOnly?{trial:true as const}:{})};
