@@ -1,0 +1,55 @@
+name: EXE Windows Incogniton (laboratorio)
+on:
+  push:
+    branches:
+      - feature/importar-incogniton-csv-normal-160
+  workflow_dispatch:
+jobs:
+  windows-exe:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Teste do importador
+        run: node --test tests/studio-incogniton-import.test.mjs
+      - name: Compilar aplicacao
+        run: npm run build
+      - name: Preparar empacotamento portatil de laboratorio
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release | Out-Null
+          $config = Get-Content electron-builder.yml -Raw
+          $config = $config -replace '(?m)^afterPack:.*\r?\n', ''
+          $config = $config -replace '(?m)^  output: release/studio$', '  output: release/portable'
+          # Portable only; the existing Windows Chromium 160 must already be installed.
+          $config = $config -replace '(?ms)^publish:\r?\n(?:  .+\r?\n?)*', ''
+          Set-Content release/portable-builder.yml -Value $config -Encoding utf8
+      - name: Gerar EXE Windows x64 (portatil, sem motor)
+        run: npx electron-builder --win portable --x64 --publish never --config release/portable-builder.yml
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Conferir EXE gerado e hash
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release/portable -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "Nenhum EXE encontrado" }
+          Get-FileHash $exe.FullName -Algorithm SHA256 | Format-List
+          Set-Content release/portable/LEIA-ME.txt -Value "EXE portatil de laboratorio para validar importacao CSV. Depende do Chromium 160 ja instalado. Nao substitui o instalador oficial nem atualiza automaticamente o Studio. Preserve seus dados e teste em uma copia."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Navegador-Studio-Incogniton-Windows-portatil
+          path: |
+            release/portable/*.exe
+            release/portable/LEIA-ME.txt
+          retention-days: 7
+          if-no-files-found: error

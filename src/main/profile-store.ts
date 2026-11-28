@@ -1,4 +1,5 @@
 import {validateDisplay} from '../shared/display';
+import type {IncognitonImportRow} from '../shared/incogniton-import';
 import type {CompatibilityRtc} from '../shared/bridge';
 import { validObservation, type Observation } from '../shared/observation';
 import { DatabaseSync } from 'node:sqlite';
@@ -324,6 +325,38 @@ export class ProfileStore {
     } catch(error) { this.db.exec('ROLLBACK'); throw error; }
     return id;
   }
+  /** Adds imported metadata in one transaction; never overwrites or reads existing sessions. */
+  importIncogniton(rows:IncognitonImportRow[]):{created:number;skipped:number;ids:string[]}{
+    if(this.workspace!=='normal')throw Error('A importação Incogniton está disponível somente no Modo Normal.');
+    if(!Array.isArray(rows)||!rows.length||rows.length>500)throw Error('Importe de 1 a 500 perfis.');
+    // Revalidate at trust boundary even when invoked only by the local main process.
+    const validated=rows.map(row=>{
+      const profile=settings({name:row.name,group:row.group,home:'',tags:''});
+      const identity=validateIdentity(row.identity);
+      if(identity.mode!=='manual')throw Error('A importação exige identidade manual.');
+      return {profile,identity};
+    });
+    const known=new Set(this.db.prepare('SELECT name FROM profiles WHERE deleting=0').all()
+      .map(r=>String(r.name).trim().toLocaleLowerCase('pt-BR')));
+    const ids:string[]=[];
+    let skipped=0;
+    this.db.exec('BEGIN IMMEDIATE');
+    try{
+      const insert=this.db.prepare('INSERT INTO profiles ('+columns+', identity_json,tags) VALUES (?,?,?,?,?,?,?,?,?)');
+      for(const row of validated){
+        const key=row.profile.name.toLocaleLowerCase('pt-BR');
+        if(known.has(key)){skipped++;continue;}
+        known.add(key);
+        const id=randomUUID(),now=Date.now();
+        insert.run(id,row.profile.name,row.profile.group,'',now,now,'privacy160',
+          JSON.stringify(row.identity),'');
+        ids.push(id);
+      }
+      this.db.exec('COMMIT');
+    }catch(error){this.db.exec('ROLLBACK');throw error;}
+    return {created:ids.length,skipped,ids};
+  }
+
   edit(id: unknown, value: unknown) {
     const current = this.get(id);
     if ((value as Settings)?.engine !== undefined && (value as Settings).engine !== current.engine)
