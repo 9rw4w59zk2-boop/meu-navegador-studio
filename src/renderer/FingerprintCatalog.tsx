@@ -42,7 +42,7 @@ export function FingerprintCatalog({engine,choice,onChange,quantity=1,individual
         <button type="button" disabled={currentPage===0} onClick={()=>setPage(v=>Math.max(0,v-1))}>Anterior</button>
         <button type="button" disabled={currentPage>=pages-1} onClick={()=>setPage(v=>Math.min(pages-1,v+1))}>Próxima</button>
         <button type="button" disabled={currentPage>=pages-1} onClick={()=>setPage(pages-1)}>Última</button>
-      </div>
+      </div>}
       {result?.supportsIndividualHardware&&selected?.manual&&<small>{selected.manual.issues.length?selected.manual.issues.join(' · '):individual?
         'Ao criar este perfil, a página poderá ler até '+selected.manual.requested.cpu+' CPU e '+selected.manual.requested.memory+' GiB.':
         'Nesta tela a referência conserva as políticas de hardware do perfil.'}</small>}
