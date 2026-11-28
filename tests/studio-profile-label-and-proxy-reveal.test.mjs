@@ -23,3 +23,18 @@ test('não foi carregado tema Minimal Premium nesta atualização',()=>{
  const shell=readFileSync('src/renderer/StudioShell.tsx','utf8');
  assert.doesNotMatch(shell,/minimal-premium\.css/);
 });
+
+test('Modo Normal restaura a sessão do Chromium antes de navegar para about:blank',()=>{
+ const engine=readFileSync('src/main/external-engine.ts','utf8');
+ const prefs=readFileSync('src/main/normal-preferences.ts','utf8');
+ assert.match(engine,/await normalSessionRestore\(folder\)/);
+ assert.match(engine,/const nativeSessions=sessions\.some/);
+ assert.match(engine,/else if\(nativeSessions\)\{[\s\S]*?--restore-last-session[\s\S]*?urls=\[\]/);
+ assert.match(prefs,/session\.restore_on_startup=1/);
+});
+test('identificador é preparado e fixado somente nas preferências locais do perfil',()=>{
+ const ext=readFileSync('src/main/client-rects-extension.ts','utf8');
+ assert.match(ext,/pinStudioBadge\(folder,path\)/);
+ assert.match(ext,/pinned_extensions/);
+ assert.doesNotMatch(ext,/reg\.exe|HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE/);
+});
