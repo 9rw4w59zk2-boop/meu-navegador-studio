@@ -132,7 +132,7 @@ export function assessPool(rows:unknown[],m:EngineReading,detailed=false,allowNa
     const reasons:string[]=[];
     try{
       const e=decodeEntry(row,id);
-      const sourceVersion=/\\bChrome\\/(\\d+)(?:\\.|\\b)/.exec(e.ua)?.[1] ?? 'desconhecida';
+      const sourceVersion=/\bChrome\/(\d+)(?:\.|\b)/.exec(e.ua)?.[1] ?? 'desconhecida';
       historicalMajorCounts[sourceVersion]=(historicalMajorCounts[sourceVersion]??0)+1;
       originalDifferences=assessEntry(e,m,allowNativeLimits);
       if(e.ua!==m.ua)changes['User-Agent histórico substituído pelo nativo']=(changes['User-Agent histórico substituído pelo nativo']??0)+1;
