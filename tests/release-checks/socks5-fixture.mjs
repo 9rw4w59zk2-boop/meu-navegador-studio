@@ -18,7 +18,7 @@ async function bytes(socket, count) {
 }
 
 // Only these loopback services are reachable, even if Chromium requests another origin.
-export async function socksFixture() {
+export async function socksFixture(rtcLab) {
   const exits=['127.0.0.2','127.0.0.3','127.0.0.4'];
   const user='qa',passwords=[randomUUID()+'@:%',randomUUID()+'@:%'];
   const receipts=[],lookups=[],sockets=new Set(),servers=[];
@@ -60,7 +60,9 @@ export async function socksFixture() {
       const [len]=await bytes(client,1),name=(await bytes(client,len)).toString();
       const dst=(await bytes(client,2)).readUInt16BE();
       if(name==='observer.invalid' && dst===secondPort)targetAttempts.push(slot);
-      if(name!=='observer.invalid'||(dst!==port && dst!==secondPort))throw Error('Destino fora do ensaio');
+      const rtcTarget=rtcLab && ((name==='turn-qa.invalid' && dst===rtcLab.turnPort) ||
+                                 (name==='page-qa.invalid' && dst===rtcLab.pagePort));
+      if(!rtcTarget && (name!=='observer.invalid'||(dst!==port && dst!==secondPort)))throw Error('Destino fora do ensaio');
       lookups.push(slot);
       upstream=track(net.connect({host:'127.0.0.1',port:dst,localAddress:exits[slot]}));await once(upstream,'connect');
       client.write(Buffer.from([5,0,0,1,0,0,0,0,0,0]));

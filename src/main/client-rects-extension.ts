@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { lstat, mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { installRtcRelay } from '../shared/rtc-relay-runtime';
+import {validateRtcRelay,type RtcRelay} from '../shared/rtc-relay';
 import { installClientRectsNoise } from '../shared/client-rects-runtime';
 
 async function replaceFile(path: string, text: string) {
@@ -17,7 +19,8 @@ function missingDirectory(error:NodeJS.ErrnoException):undefined {
 }
 
 /** Called for a closed profile, before launching its browser. */
-export async function prepareClientRectsExtension(folder: string, enabled = true): Promise<string|undefined> {
+export async function prepareClientRectsExtension(folder: string, enabled = true, relay?:RtcRelay): Promise<string|undefined> {
+  const rtc = validateRtcRelay(relay);
   const physicalFolder = process.platform === 'win32' ? await realpath(folder) : folder;
   const compact = join(folder, 'cr');
   const standard = join(folder, 'studio-client-rects');
@@ -30,11 +33,11 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
       const owned = compactEntry.isDirectory() && !compactEntry.isSymbolicLink() &&
         await readFile(join(compact,'.studio-owner'),'utf8').catch(missingDirectory) === 'client-rects-v1';
       if (owned) path = compact;
-      else if (needsCompact && enabled) throw Error('Client Rects: diretório compacto ocupado.');
+      else if (needsCompact && (enabled || rtc)) throw Error('Client Rects: diretório compacto ocupado.');
     } else if (needsCompact) path = compact;
   }
   const existing = await lstat(path).catch(missingDirectory);
-  if (!existing && !enabled) return undefined;
+  if (!existing && !enabled && !rtc) return undefined;
   if (existing && (!existing.isDirectory() || existing.isSymbolicLink()))
     throw Error('Client Rects: diretório da extensão inválido.');
   if (!existing) {
@@ -53,7 +56,8 @@ export async function prepareClientRectsExtension(folder: string, enabled = true
   // An existing unpacked extension can persist across launches. Replace its
   // script with an inert file when the user switches back to native geometry.
   const script = enabled ? ';(' + installClientRectsNoise.toString() + ')();\n' : '// Client Rects desativado.\n';
-  await replaceFile(join(path,file),script);
+  const rtcScript = rtc ? ';('+installRtcRelay.toString()+')('+JSON.stringify(rtc)+');' : '';
+  await replaceFile(join(path,file),script+'\n'+rtcScript);
   await replaceFile(join(path,'manifest.json'),JSON.stringify(manifest));
   return path;
 }

@@ -5,9 +5,11 @@ import { mediaPolicy, type MediaPolicy } from '../media'
 import { assertRouteCompatible, validateIdentity, type FallbackFamily, type OptionalFontFamily, type IdentitySettings } from '../identity'
 
 import {validateProtectedPorts} from '../port-protection'
+import {validateRtcRelay, type RtcRelay} from '../rtc-relay'
 
 interface ControlesAdicionais {
   portasProtegidas?:number[]
+  rtcRelay?: RtcRelay
   enderecoMac?:string
   nomeDispositivo?:string
   cpu?: number
@@ -73,11 +75,12 @@ export function validarAjustesPrivacidade(entrada: unknown): AjustesPrivacidade 
   if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada))
     throw new Error('Defina os controles de privacidade da predefinição.')
   const { identidadeNormal, midiaNormal, ...dados }: Record<string, unknown> = { clientRects:'off', dnt:'off', cookiesTerceiros:'off', redeLocal: 'off', rtc: 'route', localizacao: 'native', ...entrada }
-  const adicionais = ['portasProtegidas','enderecoMac','nomeDispositivo','cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
+  const adicionais = ['portasProtegidas','rtcRelay','enderecoMac','nomeDispositivo','cpu','memoria','janela','idiomas','fuso','fonteSans','fontesExtras','cameras','audioEntradas','audioSaidas']
   if (Object.keys(dados).some(key => !Object.hasOwn(OPÇÕES,key) && !adicionais.includes(key)) ||
       Object.entries(OPÇÕES).some(([chave, valores]) => !valores.includes(dados[chave] as never)))
     throw new Error('Predefinição de privacidade possui opções inválidas ou incompletas.')
   if (dados.portasProtegidas !== undefined) dados.portasProtegidas=validateProtectedPorts(dados.portasProtegidas)
+  if (dados.rtcRelay !== undefined) dados.rtcRelay=validateRtcRelay(dados.rtcRelay)
   const base = dados as unknown as AjustesPrivacidade
   converterControles(base, base.rtc === 'proxyOnly')
   if (identidadeNormal === undefined) {
@@ -153,6 +156,7 @@ function converterControles(ajustes:AjustesPrivacidade, comProxy:boolean): Ident
 
     ...(ajustes.portasProtegidas ? {protectedPorts:ajustes.portasProtegidas} : {}),
     ...(ajustes.clientRects==='noise' ? {clientRectsNoise:true} : {}),
+    ...(ajustes.rtcRelay ? {rtcRelay:ajustes.rtcRelay} : {}),
     ...(ajustes.enderecoMac ? {macAddress:ajustes.enderecoMac} : {}),
     ...(ajustes.nomeDispositivo ? {deviceName:ajustes.nomeDispositivo} : {}),
     webRTC: ajustes.rtc === 'route' ? (comProxy ? 'proxyOnly' : 'inherit') : ajustes.rtc,

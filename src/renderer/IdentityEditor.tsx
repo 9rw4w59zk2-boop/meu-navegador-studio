@@ -42,6 +42,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   const [maximized,setMaximized]=useState(false);
   const [languages, setLanguages] = useState('');
   const [rtc, setRtc] = useState<RtcPreference>('inherit');
+  const [turnEndpoint,setTurnEndpoint]=useState('');
   const [ownLimits,setLimits] = useState(() => hardwareLimits(undefined));
   const mode=catalogLimits?'manual':selectedMode;
   const limits={cpu:ownLimits.cpu??catalogLimits?.cpu??null,memory:ownLimits.memory??catalogLimits?.memory??null};
@@ -122,7 +123,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
       setDnt(policy?.dnt===true?'true':'');setBlockThirdParty(!!policy?.blockThirdPartyCookies);
       setBlockLocalNetwork(!!policy?.blockLocalNetwork);
       setPortsText(policy?.protectedPorts?.join(', ')??'');
-      setRtc(policy?.webRTC??'inherit');setLocationPolicy(policy?.geolocation??'');setGeoSites('');
+      setRtc(policy?.webRTC??'inherit');setTurnEndpoint(policy?.rtcRelay?.endpoint??'');setLocationPolicy(policy?.geolocation??'');setGeoSites('');
       setReduceGraphics(!!policy?.graphics);setCompatibleGraphics(false);setNativeWebglInfo(false);
       setMaskWebgl(!!policy?.maskWebgl);setLabels(undefined);setLocalWebgl(undefined);
       setReduceFonts(!!policy?.fonts);setExtraFonts([]);
@@ -148,7 +149,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     setPortsText(settings.protectedPorts?.join(', ')??'');
     fixed.current.clear();
     setLanguages(settings.languages.join(', '));
-    setBlockLocalNetwork(!!settings.blockLocalNetwork);setRtc(settings.webRTC);setUiLanguage(settings.uiLanguage??'');setMaximized(!!settings.launchFlags?.includes('--start-maximized'));
+    setBlockLocalNetwork(!!settings.blockLocalNetwork);setRtc(settings.webRTC);setTurnEndpoint(settings.rtcRelay?.endpoint??'');setUiLanguage(settings.uiLanguage??'');setMaximized(!!settings.launchFlags?.includes('--start-maximized'));
     const hw=hardwareLimits(settings.hardware);
     setLimits(hw);
     if(hw.cpu!==null)fixed.current.add('cpu');
@@ -209,7 +210,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
   }, [profile.id]);
 
   function onlyDisclosurePreferences(current = restrictions) {
-    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !clientRectsNoise && !macAddress.trim() && !deviceName.trim() && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
+    return !portsText.trim() && !blockLocalNetwork && !scriptFonts && !proxyLocale && !requireNative && !restrictRects && !clientRectsNoise && !macAddress.trim() && !deviceName.trim() && !turnEndpoint.trim().trim() && !argumentText.trim() && !virtualCameras && !maximized && !uiLanguage && !encoding && !pinnedVersion && !fullUserAgent && !sansFamily && !blockThirdParty && !maskWebgl && !nativeWebglInfo && !compatibleGraphics && !zoneIp && !locationIp && !dns.trim() && !dark && !reducedMotion && dnt==='' && !titleFromProfile && !startupPages.trim() && !noise.length && !locationPolicy && !current.length && !languages.trim() && !zone.trim() && rtc === 'inherit' && !limits.cpu && !limits.memory &&
       !display.size && !display.scale && display.screen === 'monitor';
   }
   function drawFontList() {
@@ -248,7 +249,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
     const launchFlags=mode==='manual' && args.length ? launchArguments(args) : undefined;
     const settings: IdentitySettings = mode === 'automatic' ? { version: 1, mode } : {
       version: 1, mode, languages: languages.trim() ? languages.split(',').map(tag => tag.trim()) : [],
-      ...(portsText.trim()?{protectedPorts:parseProtectedPorts(portsText)}:{}), ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(clientRectsNoise?{clientRectsNoise:true}:{}), ...(macAddress.trim()?{macAddress:macAddress.trim()}:{}), ...(deviceName.trim()?{deviceName:deviceName.trim()}:{}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
+      ...(portsText.trim()?{protectedPorts:parseProtectedPorts(portsText)}:{}), ...(blockLocalNetwork?{blockLocalNetwork:true}:{}), ...(scriptFonts?{scriptFonts:true}:{}), ...(uiLanguage?{uiLanguage}:{}), ...(encoding?{fallbackEncoding:encoding}:{}), ...(requireNative?{requireNativeIdentity:true}:{}), ...(restrictRects?{restrictRangeRects:true}:{}), ...(clientRectsNoise?{clientRectsNoise:true}:{}), ...(macAddress.trim()?{macAddress:macAddress.trim()}:{}), ...(deviceName.trim()?{deviceName:deviceName.trim()}:{}), ...(turnEndpoint.trim() ? {rtcRelay:{endpoint:turnEndpoint.trim()}} : {}), ...(fullUserAgent?{fullUserAgent:true}:{}), ...(pinnedVersion?{pinnedVersion}:{}), ...(sansFamily?{sansFamily}:{}), ...(blockThirdParty?{blockThirdPartyCookies:true}:{}),
       ...(nativeWebglInfo?{nativeWebglInfo:true}:{}),
       ...(maskWebgl?{maskWebgl:true,...(labels?{webglLabels:labels}:{})}:{}),
       ...resolveNoise(noise,savedNoise),
@@ -458,6 +459,12 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
               {value:'blocked',label:'Desativado',disabled:!external},{value:'proxyOnly',label:'Somente proxy'}
             ]}/>
             <small>Alterado restringe UDP fora do proxy e preserva o ICE nativo. {proxied?'Real exige uma rota direta.':rtc==='proxyOnly'?'Cadastre um proxy antes de abrir o perfil.':''} {!external && 'Desativado exige o motor externo.'}</small>
+            {external && <More label="WebRTC Manual — servidor TURN">
+              <small>Permite somente esse relay em páginas HTTP(S) compatíveis. A página fornece a autenticação. Sem servidor correspondente, a chamada não conecta.</small>
+              <label>Servidor TURN TCP/TLS<input value={turnEndpoint} placeholder="turns:relay.exemplo.com:5349?transport=tcp" onChange={e=>setTurnEndpoint(e.target.value)}/></label>
+              <button type="button" onClick={()=>{setTurnEndpoint('');}}>Desativar relay manual</button>
+              <small>Selecione Alterado, Restringir UDP fora do proxy ou Somente proxy. Prefira turns: para usar TLS.</small>
+            </More>}
             <More label={({inherit:'Herdar a política da rota',default_public_interface_only:'Interface pública padrão',default_public_and_private_interfaces:'Interfaces pública e privada',disable_non_proxied_udp:'UDP restrito à rota'} as Record<string,string>)[rtc]??'Políticas avançadas de conexão'}>
               <small>Real permite conexões diretas. O Chromium usa mDNS para ocultar endereços locais quando aplicável. Somente proxy exige uma rota e restringe UDP fora dela.</small>
               <label>Política de conexão<select value={rtc} onChange={e=>setRtc(e.target.value as RtcPreference)}>

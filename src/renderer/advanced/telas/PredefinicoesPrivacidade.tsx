@@ -73,7 +73,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       const [identity,midiaNormal]=await Promise.all([source.getIdentity(perfilNormalSelecionado),source.getMedia(perfilNormalSelecionado)])
       const original=validateIdentity(identity)
       // Não copia credenciais, cookies ou dados de sites. Só a configuração de identidade.
-      setAjustes(a=>({...a,identidadeNormal:original,midiaNormal}))
+      setAjustes(a=>({...a,rtcRelay:undefined,identidadeNormal:original,midiaNormal}))
       setAviso('Configuração completa do Normal copiada. Salve a predefinição para usá-la na Criação do Avançado.')
     } catch(e) {setAviso('Falha ao copiar configuração: '+(e instanceof Error?e.message:String(e)))}
     finally {setCarregandoNormal(false)}
@@ -179,6 +179,9 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
         <label className="campo">MAC de referência (metadado local)<input value={ajustes.enderecoMac??''} placeholder="02:00:00:00:00:01" onChange={e=>setAjustes(a=>({...a,enderecoMac:e.target.value||undefined}))}/></label>
         <label className="campo">Nome de referência (metadado local)<input value={ajustes.nomeDispositivo??''} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setAjustes(a=>({...a,nomeDispositivo:e.target.value||undefined}))}/></label>
         <small className="dica">MAC e nome são registros da identidade salva; não mudam os identificadores físicos do Windows nem são transmitidos automaticamente aos sites.</small>
+        <h3>WebRTC Manual com servidor TURN</h3>
+        <p className="dica">Escolha uma política que restrinja UDP fora do proxy. A página deve fornecer o servidor selecionado e a autenticação. Prefira turns: para usar TLS.</p>
+        <label className="campo">Servidor TURN TCP/TLS<input placeholder="turns:relay.exemplo.com:5349?transport=tcp" value={ajustes.rtcRelay?.endpoint??''} onChange={e=>setAjustes(a=>({...a,rtcRelay:e.target.value?{endpoint:e.target.value}:undefined}))}/></label>
         <label className="campo">Portas TCP bloqueadas<input value={portas} placeholder="Ex.: 3389, 5900" onChange={e=>setPortas(e.target.value)}/></label>
         <h3>Hardware e janela</h3>
         <div className="grade-campos" style={{gridTemplateColumns:'repeat(auto-fit, minmax(190px, 1fr))'}}>
