@@ -57,6 +57,7 @@ function profileAPI(prefix:'profiles'|'advanced-profiles'):Desktop['profiles'] {
     edit: (id, settings) => ipcRenderer.invoke(prefix+':edit', id, settings),
     duplicate: id => ipcRenderer.invoke(prefix+':duplicate', id),
     remove: id => ipcRenderer.invoke(prefix+':remove', id),
+    removeConfirmed: id => ipcRenderer.invoke(prefix+':removeConfirmed', id),
     openNormal:id=>ipcRenderer.invoke(prefix+':openNormal',id),
     normalInspector:id=>ipcRenderer.invoke(prefix+':normalInspector',id),
     openLaboratory:id=>ipcRenderer.invoke(prefix+':openLaboratory',id),
