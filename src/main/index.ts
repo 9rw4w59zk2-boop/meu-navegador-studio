@@ -31,6 +31,8 @@ import { ProfileStore } from './profile-store';
 import { ProfileManager } from './profile-manager';
 import { log } from './log';
 import {checkCatalog} from './catalog-session';
+import {assessAdvancedWebGLBatch} from './advanced-webgl-report';
+import type {WebGLNativeProbe} from './advanced-webgl-probe';
 import type {ProxyAuth} from '../shared/proxy';
 import type {Settings,CreationOptions} from '../shared/profiles';
 
@@ -99,7 +101,7 @@ async function start() {
     const profiles=target.list().filter(p=>!!p.catalogReference);
     const records=await Promise.all(profiles.map(async p=>{
       const requested=target.identity(p.id).requested;
-      let observed:unknown=null,observationStatus='perfil não medido';
+      let observed:(WebGLNativeProbe&{[key:string]:unknown})|null=null,observationStatus='perfil não medido';
       if(manager){
         try{
           const context=await manager.automationContext(p.id);
@@ -135,7 +137,7 @@ async function start() {
           }
         }catch{observationStatus='leitura indisponível no perfil aberto';}
       }
-      return {name:p.name,fingerprint:p.catalogReference,requested:{
+      return {profileId:p.id,name:p.name,fingerprint:p.catalogReference!,requested:{
         hardware:requested.mode==='manual'?requested.hardware:null,
         display:requested.mode==='manual'?requested.display:null,
         languages:requested.mode==='manual'?requested.languages:[],
@@ -144,15 +146,17 @@ async function start() {
         graphics:requested.mode==='manual'?requested.graphics:null
       },observed,observationStatus};
     }));
+    const assessment=workspace==='advanced'?assessAdvancedWebGLBatch(records):null;
     const decision=await dialog.showSaveDialog(parent,{
       title:'Exportar teste de fingerprints',defaultPath:'Studio-fingerprints-'+workspace+'-'+Date.now()+'.json',
       filters:[{name:'JSON',extensions:['json']}]});
     if(decision.canceled||!decision.filePath)return false;
     if(!decision.filePath.toLowerCase().endsWith('.json'))throw Error('Use arquivo JSON.');
     await writeFile(decision.filePath,JSON.stringify({
-      schema:'studio-fingerprint-trial-v1',workspace,measuredAt:new Date().toISOString(),
-      note:'Esta exportação não mede nem certifica a avaliação externa do Pixelscan/IPhey.',
-      profiles:records
+      schema:'studio-fingerprint-trial-v2',workspace,measuredAt:new Date().toISOString(),
+      note:'Aprovado apenas significa concordância dos metadados declarados WebGL 1/2, não valida o IPhey, Pixelscan ou a GPU física.',
+      ...(assessment?{validation:assessment.status,summary:assessment.summary}:{}),
+      profiles:assessment?assessment.profiles:records
     },null,2)+'\n',{flag:'wx',mode:0o600});
     return true;
   });
