@@ -1,0 +1,20 @@
+name: QA catalogo 5666 Avancado 10
+on:
+  push:
+    branches:
+      - feature/5666-avancado-10-relatorios
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: node --test tests/studio-5666-advanced-ten.test.mjs
+      - run: npm run build
