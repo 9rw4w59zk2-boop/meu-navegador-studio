@@ -169,20 +169,10 @@ export class ProfileStore {
   }
 
   recordCatalog(id:string,receipt:{id:string;sha256:string;version:string;windowSize?:string;trial?:true}){
-    // Inside ProfileStore.create() transaction: atomically reserve exactly
-    // one Normal profile. A delete trigger releases the slot, even with FK OFF.
-    if(receipt.trial){
-      if(this.workspace==='normal'){
-        if(this.db.prepare('SELECT slot FROM experimental_catalog_slot WHERE slot=1').get())
-          throw Error('O Modo Normal permite apenas um perfil experimental.');
-        this.db.prepare('INSERT INTO experimental_catalog_slot(slot,profile) VALUES(1,?)').run(profileId(id));
-      }else{
-        const occupied=new Set(this.db.prepare('SELECT slot FROM advanced_catalog_trials').all().map(row=>Number(row.slot)));
-        const slot=Array.from({length:10},(_,i)=>i+1).find(v=>!occupied.has(v));
-        if(slot===undefined)throw Error('O Modo Avançado já possui dez perfis experimentais.');
-        this.db.prepare('INSERT INTO advanced_catalog_trials(slot,profile) VALUES(?,?)').run(slot,profileId(id));
-      }
-    }
+    // Every verified catalog entry is tracked directly by profile ID below.
+    // Legacy trial-slot tables remain readable for existing installations, but
+    // must never restrict creation of additional Normal or Advanced profiles.
+    // The transaction in create() still guarantees an atomic catalog receipt.
     this.db.prepare('INSERT INTO catalog_references VALUES(?,?,?,?)').run(profileId(id),receipt.id,receipt.sha256,receipt.version);
     if(receipt.windowSize!==undefined){
       validateDisplay({screen:'monitor',scale:null,size:receipt.windowSize,sizeMode:'custom'});
