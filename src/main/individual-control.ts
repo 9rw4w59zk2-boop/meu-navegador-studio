@@ -65,11 +65,11 @@ async function endpoint(port:number,child:ChildProcess,deadline:number){
   throw Error('Tempo esgotado ao verificar a porta local do Chromium.');
 }
 
-export async function startIndividualControl<T>(spawnBrowser:(args:string[])=>ChildProcess,connect:(endpoint:string,timeout:number)=>Promise<T>){
+export async function startIndividualControl<T>(spawnBrowser:(args:string[])=>ChildProcess,connect:(endpoint:string,timeout:number)=>Promise<T>,options:{declareAutomation?:boolean}={}){
   const deadline=Date.now()+120000;
   for(let attempt=0;attempt<3;attempt++){
     const port=await lease();
-    const args=['--enable-automation','--remote-debugging-address='+loopback,'--remote-debugging-port='+port];
+    const args=[...(options.declareAutomation===false?[]:['--enable-automation']),'--remote-debugging-address='+loopback,'--remote-debugging-port='+port];
     let child:ChildProcess|undefined;
     try{
       child=spawnBrowser(args);
