@@ -87,6 +87,7 @@ export interface ProfilesAPI {
   edit(id: string, settings: Settings): Promise<void>;
   duplicate(id: string): Promise<string>;
   remove(id: string): Promise<boolean>;
+  removeConfirmed(id: string): Promise<boolean>;
   /** Instrumented opening used by existing laboratory clients. */
   open(id: string): Promise<void>;
   openLaboratory(id:string):Promise<void>;
