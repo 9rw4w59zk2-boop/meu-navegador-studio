@@ -24,3 +24,19 @@ No ensaio inicial, o roteiro avançado tentou abrir um ID antes de recarregar a 
 O teste confirma coleta de candidatos e alocação TCP. Negociação de mídia entre máquinas e TURN/TLS público ficam fora da cobertura. Os nove casos de unidade incluem rejeição de credenciais no perfil e na predefinição, cópia de configuração, alteração por setConfiguration, desativação e regressão de Client Rects.
 
 Para reproduzir, execute `npm run build` e aponte `STUDIO_QA_RTC_LAB` para o executável da fixture de `tests/rtc-lab`. O comando `node tests/release-checks/manual-turn-windows.mjs --source` usa os motores instalados em um catálogo sintético separado.
+
+## Chamada de vídeo e TURN/TLS em dois navegadores
+
+Em 0.4.9, o editor aceita `turns:relay.example.org` como TLS na porta 5349 e aceita porta explícita. Um site pode usar a forma equivalente sem `?transport=tcp`. O filtro preserva o host, a porta e o transporte selecionados. Para `turn:` continua sendo necessário TCP explícito. A seleção do endpoint é a única informação do servidor TURN que o Studio precisa gravar.
+
+Dois perfis sintéticos distintos do Chromium 160.0.8176.0 trocaram vídeo ao mesmo tempo no Windows. Um abriu pelo Normal e o outro pelo Avançado após copiar a configuração do Normal e reiniciar a central. A mídia foi gerada por canvas. Os contadores WebRTC de cada navegador registraram frames codificados e decodificados. Os dois pares de candidatos selecionados eram relay/relay e os dois navegadores informaram `relayProtocol=tls`. O endereço local do candidato correspondia ao endereço alocado pelo TURN. Escolher um IP específico depende do endereço que o servidor realmente consegue alocar e rotear. [RFC 8656, alocações TURN](https://www.rfc-editor.org/rfc/rfc8656.html#section-5).
+
+A fixture termina TLS em loopback, encaminha o tráfego ao servidor TURN do laboratório e permite comunicação apenas entre alocações próprias. O certificado de curta duração foi confiado individualmente nos dois catálogos sintéticos. O Windows e os perfis habituais permaneceram intactos. No controle negativo com perfis novos sem esse certificado, ambos terminaram a coleta sem candidatos, com zero sessões TLS estabelecidas e zero alocações. O token só existiu durante o ensaio. O teste não registra SDP, tokens ou rótulos de dispositivos.
+
+### Identificadores do dispositivo
+
+Nos dois documentos testados, `navigator` não tinha propriedades `macAddress` ou `deviceName`. A enumeração de mídia retornou três entradas e zero rótulos visíveis sem permissão de captura. A API de mídia tem identificadores de dispositivo e grupo associados ao contexto da origem e pode fornecer rótulos quando autorizada. Esses identificadores não são o MAC da interface nem o hostname do sistema. O Studio mantém MAC e nome como referências locais editáveis e copiáveis. Nenhuma interface nativa de página comum que personalize esses dois valores foi identificada. [Media Capture and Streams, informações de dispositivos](https://www.w3.org/TR/mediacapture-streams/#device-info).
+
+### Reproduzir
+
+Com o mesmo ambiente de QA descrito acima e OpenSSL disponível, execute `node tests/release-checks/turn-call-windows.mjs` e depois acrescente `--untrusted` para o controle negativo. A variável opcional `STUDIO_QA_OPENSSL` seleciona o executável. O teste usa a fonte compilada, dois processos Chromium e um certificado gerado em memória. A camada externa de TLS e a comunicação foram verificadas em uma máquina. Certificação pública, duas redes físicas, câmera e microfone reais ficam fora dessa medição.

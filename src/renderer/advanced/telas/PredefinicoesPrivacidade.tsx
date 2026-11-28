@@ -178,7 +178,7 @@ export function PredefinicoesPrivacidade({ cfg, salvar }: {
       </div>
         <label className="campo">MAC de referência (metadado local)<input value={ajustes.enderecoMac??''} placeholder="02:00:00:00:00:01" onChange={e=>setAjustes(a=>({...a,enderecoMac:e.target.value||undefined}))}/></label>
         <label className="campo">Nome de referência (metadado local)<input value={ajustes.nomeDispositivo??''} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setAjustes(a=>({...a,nomeDispositivo:e.target.value||undefined}))}/></label>
-        <small className="dica">MAC e nome são registros da identidade salva; não mudam os identificadores físicos do Windows nem são transmitidos automaticamente aos sites.</small>
+        <small className="dica">Referências locais do perfil. Os identificadores e rótulos de mídia que as páginas podem receber dependem da origem e das permissões.</small>
         <h3>WebRTC Manual com servidor TURN</h3>
         <p className="dica">Escolha uma política que restrinja UDP fora do proxy. A página deve fornecer o servidor selecionado e a autenticação. Prefira turns: para usar TLS.</p>
         <label className="campo">Servidor TURN TCP/TLS<input placeholder="turns:relay.exemplo.com:5349?transport=tcp" value={ajustes.rtcRelay?.endpoint??''} onChange={e=>setAjustes(a=>({...a,rtcRelay:e.target.value?{endpoint:e.target.value}:undefined}))}/></label>

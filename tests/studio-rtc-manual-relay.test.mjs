@@ -80,3 +80,24 @@ test('segredos não entram no perfil, na predefinição ou nas mensagens de erro
     ])assert.throws(run,error=>/WebRTC Manual/.test(error.message) && !error.message.includes(secret));
   }
 });
+
+test('TURN/TLS usa os padrões do motor sem aceitar mudança de host, porta ou transporte',()=>{
+  const implicit={endpoint:'turns:relay.example.com'};
+  const saved=identity.validateIdentity({...manual,rtcRelay:implicit}).rtcRelay;
+  assert.deepEqual(saved,relay);
+  assert.throws(()=>identity.validateIdentity({...manual,rtcRelay:{endpoint:'turn:relay.example.com'}}));
+  assert.throws(()=>identity.validateIdentity({...manual,rtcRelay:{endpoint:'turns:relay.example.com?transport=udp'}}));
+  class Peer {constructor(config){this.config=config;}}
+  const scope={RTCPeerConnection:Peer};
+  vm.runInNewContext('('+runtime.installRtcRelay.toString()+')('+JSON.stringify(saved)+')',scope);
+  for(const urls of ['turns:relay.example.com','turns:relay.example.com:5349','turns:RELAY.example.com?transport=tcp']){
+    const pc=new scope.RTCPeerConnection({iceServers:[{urls,username:'peer',credential:'session'}]});
+    assert.equal(pc.config.iceServers[0].urls,saved.endpoint);
+    assert.equal(pc.config.iceServers[0].username,'peer');
+  }
+  for(const urls of ['turn:relay.example.com:5349?transport=tcp','turns:relay.example.com:5350','turns:relay.example.com?transport=udp','turns:other.example.com']){
+    const pc=new scope.RTCPeerConnection({iceServers:[{urls}]});
+    assert.equal(pc.config.iceServers.length,0);
+    assert.equal(pc.config.iceTransportPolicy,'relay');
+  }
+});

@@ -441,7 +441,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           <More label="MAC e nome do dispositivo (metadados do perfil)">
             <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
             <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
-            <small>Esses valores ficam salvos no perfil e podem ser copiados para o Avançado. Não alteram a placa de rede, o nome do Windows nem aparecem para sites comuns.</small>
+            <small>Referências locais copiadas para o Avançado. Sites podem receber identificadores de mídia por origem e, com permissão, rótulos dos dispositivos. Esses campos não substituem esses dados.</small>
           </More>
         </>}
         {tab==='Privacidade e Rede' && <>
@@ -463,7 +463,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
               <small>Permite somente esse relay em páginas HTTP(S) compatíveis. A página fornece a autenticação. Sem servidor correspondente, a chamada não conecta.</small>
               <label>Servidor TURN TCP/TLS<input value={turnEndpoint} placeholder="turns:relay.exemplo.com:5349?transport=tcp" onChange={e=>setTurnEndpoint(e.target.value)}/></label>
               <button type="button" onClick={()=>{setTurnEndpoint('');}}>Desativar relay manual</button>
-              <small>Selecione Alterado, Restringir UDP fora do proxy ou Somente proxy. Prefira turns: para usar TLS.</small>
+              <small>O servidor TURN aloca o endereço ICE. Para TLS, use turns:servidor ou informe também a porta. Selecione uma política que restrinja UDP fora do proxy.</small>
             </More>}
             <More label={({inherit:'Herdar a política da rota',default_public_interface_only:'Interface pública padrão',default_public_and_private_interfaces:'Interfaces pública e privada',disable_non_proxied_udp:'UDP restrito à rota'} as Record<string,string>)[rtc]??'Políticas avançadas de conexão'}>
               <small>Real permite conexões diretas. O Chromium usa mDNS para ocultar endereços locais quando aplicável. Somente proxy exige uma rota e restringe UDP fora dela.</small>
@@ -588,7 +588,7 @@ export function IdentityEditor({ profile, done, workingChanged,applyMedia,instal
           <More label="MAC e nome do dispositivo (metadados do perfil)">
             <label>MAC de referência (Manual)<input value={macAddress} placeholder="02:00:00:00:00:01" onChange={e=>setMacAddress(e.target.value)}/></label>
             <label>Nome de referência (Manual)<input value={deviceName} maxLength={15} placeholder="STUDIO-PC" onChange={e=>setDeviceName(e.target.value)}/></label>
-            <small>Esses valores ficam salvos no perfil e podem ser copiados para o Avançado. Não alteram a placa de rede, o nome do Windows nem aparecem para sites comuns.</small>
+            <small>Referências locais copiadas para o Avançado. Sites podem receber identificadores de mídia por origem e, com permissão, rótulos dos dispositivos. Esses campos não substituem esses dados.</small>
           </More>
             <Card title="Inicialização">
               <label><input type="checkbox" checked={titleFromProfile} onChange={e=>setTitleFromProfile(e.target.checked)}/>Nome do perfil na janela</label>
