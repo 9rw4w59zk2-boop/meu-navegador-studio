@@ -1,0 +1,41 @@
+# Windows application-only releases. Never package or install Chromium.
+# Existing managed-engines and fingerprint-catalogs live in userData, not INSTDIR.
+appId: MeuNavegador.Studio
+productName: Meu Navegador Studio
+executableName: Meu Navegador Studio
+asar: false
+compression: normal
+directories:
+  output: release/studio
+files:
+  - dist/**/*
+  - package.json
+  - resources/branding/**/*
+  - resources/fingerprints/dolphin-fingerprints-pool.json
+  - resources/engine-packages/bundled.json
+  - resources/engine-packages/distribution.json
+  - resources/engine-packages/privacy160-releases.json
+  - scripts/backup-e-recuperacao.vbs
+  - scripts/recuperar-perfis.ps1
+  - scripts/verificar-catalogo.cjs
+  - scripts/bloqueio-compartilhado.ps1
+  - scripts/CatalogueArchive.cs
+  - scripts/criar-pasta-motor.ps1
+  - scripts/privacy160-process.ps1
+  - '!**/runtime/**'
+win:
+  icon: resources/branding/Meu-Navegador.ico
+  target: nsis
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  shortcutName: Meu Navegador Studio
+  deleteAppDataOnUninstall: false
+  artifactName: Meu-Navegador-Studio-Setup-${version}.${ext}
+publish:
+  provider: github
+  owner: 9rw4w59zk2-boop
+  repo: meu-navegador-studio
+  releaseType: release
