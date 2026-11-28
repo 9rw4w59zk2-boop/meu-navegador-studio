@@ -11,6 +11,8 @@ files:
   - package.json
   - resources/branding/**/*
   - resources/fingerprints/dolphin-fingerprints-pool.json
+  - resources/fingerprints/dolphin-fingerprints-extended.json
+  - resources/fingerprints/dolphin-fingerprints-extended.manifest.json
   - resources/engine-packages/bundled.json
   - resources/engine-packages/distribution.json
   - resources/engine-packages/privacy160-releases.json
