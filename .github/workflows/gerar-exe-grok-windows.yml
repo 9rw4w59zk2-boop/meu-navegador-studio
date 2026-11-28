@@ -1,0 +1,75 @@
+name: Gerar EXE Studio Grok (Windows x64)
+on:
+  push:
+    branches:
+      - release-candidate/grok5441-ui-exe-windows
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-portable:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Codigo
+        uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Dependencias Electron
+        run: npm ci --no-audit --no-fund
+      - name: Verificar Electron
+        shell: pwsh
+        run: |
+          if (!(Test-Path node_modules/electron/dist/electron.exe)) {
+            node node_modules/electron/install.js
+          }
+          if (!(Test-Path node_modules/electron/dist/electron.exe)) {
+            throw "Electron nao foi instalado corretamente"
+          }
+          & node_modules/electron/dist/electron.exe --version
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Build Studio
+        run: npm run build
+      - name: Teste referencia Normal + fingerprints
+        run: node --test tests/studio-advanced-normal-reference-qa.test.mjs tests/studio-fingerprint-grok-5441-id.test.mjs
+      - name: Preparar config EXE portatil sem sobrescrever motor
+        shell: pwsh
+        run: |
+          $config = Get-Content electron-builder.yml -Raw
+          $config = $config -replace '(?m)^afterPack:.*\r?\n', ''
+          $config = $config -replace '(?m)^  output: release/studio$', '  output: release/candidate'
+          $config = $config -replace '(?ms)^publish:\s*\r?\n(?:  [^\r\n]+\r?\n?)*', ''
+          Set-Content -Path electron-builder.candidate.yml -Value $config -Encoding utf8
+      - name: Gerar EXE Windows x64
+        run: npx electron-builder --win portable --x64 --publish never --config electron-builder.candidate.yml
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verificar e registrar SHA-256
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem release/candidate -Filter *.exe -File)
+          if ($files.Count -lt 1) { throw 'Nenhum EXE gerado.' }
+          $files | Get-FileHash -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content release/candidate/SHA256SUMS.txt
+          @'
+          CANDIDATA EXPERIMENTAL — NÃO É RELEASE FINAL HOMOLOGADA.
+          Este EXE NÃO inclui o Chromium Privacy160 nem o catálogo externo de 5.441.
+          Para testar com segurança, use um ambiente UserData isolado e o motor aprovado.
+          Não execute diretamente sobre os dados da instalação principal sem backup.
+          O ZIP externo de fingerprints exige manifesto SHA-256 em fingerprint-catalogs.
+          '@ | Set-Content release/candidate/LEIA-ME.txt
+      - name: Disponibilizar EXE como artefato
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Navegador-Studio-Grok-EXE-Windows-x64-CANDIDATA
+          path: |
+            release/candidate/*.exe
+            release/candidate/SHA256SUMS.txt
+            release/candidate/LEIA-ME.txt
+          retention-days: 14
+          if-no-files-found: error
