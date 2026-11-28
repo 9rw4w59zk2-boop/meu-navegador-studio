@@ -302,7 +302,7 @@ export class ExternalEngine {
   private async launch(folder:string,route:string[],identity:IdentitySettings,purpose:'navigation'|'utility'='navigation',backgroundArgs:string[]=[],profileName?:string){
     const launchFolder=await nativeProfilePath(this.executable,folder);
     const rectsExtension=purpose==='navigation'
-      ? await prepareClientRectsExtension(launchFolder, identity.mode==='manual' && !!identity.clientRectsNoise,identity.mode==='manual'?identity.rtcRelay:undefined,identity.mode==='manual'?identity.deviceName:undefined,identity.mode==='manual'&&identity.titleFromProfile?profileName:undefined) : undefined;
+      ? await prepareClientRectsExtension(launchFolder, identity.mode==='manual' && !!identity.clientRectsNoise,identity.mode==='manual'?identity.rtcRelay:undefined,identity.mode==='manual'?identity.deviceName:undefined,profileName) : undefined;
     const {args,binary,env,manual,display,langs}=this.launchOptions(launchFolder,route,identity,purpose,rectsExtension,basename(folder));
     const useCorrected=purpose==='navigation' && binary===this.executable && existsSync(join(dirname(binary),'../Privacy160-normal/normal-layout-region.json'));
     const realReadback=purpose==='navigation' && manual?.nativeWebglInfo && manual.noise?.includes('webglExport');
@@ -531,7 +531,7 @@ export class ExternalEngine {
       }
       validateRegionalLocale(effective);
       const launchFolder=await nativeProfilePath(this.executable,folder);
-      const rectsExtension=await prepareClientRectsExtension(launchFolder, effective.mode==='manual' && !!effective.clientRectsNoise,effective.mode==='manual'?effective.rtcRelay:undefined,effective.mode==='manual'?effective.deviceName:undefined,effective.mode==='manual'&&effective.titleFromProfile?profile.name:undefined);
+      const rectsExtension=await prepareClientRectsExtension(launchFolder, effective.mode==='manual' && !!effective.clientRectsNoise,effective.mode==='manual'?effective.rtcRelay:undefined,effective.mode==='manual'?effective.deviceName:undefined,profile.name);
       const {args,binary:standard,env,manual}=this.launchOptions(launchFolder,route,effective,'navigation',rectsExtension,basename(folder));
       const layout=manual?.display?.layout,lang=manual?.languages[0],zone=manual?.referenceTimeZone;
       const useLabRuntime=standard===this.executable && existsSync(join(dirname(standard),'../Privacy160-normal/normal-layout-region.json'));
