@@ -1,0 +1,18 @@
+name: QA comparacao flag de automacao
+on:
+  push:
+    branches: [diagnostico/flag-automation-controlada-160]
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: node --test tests/studio-automation-flag-comparison.test.mjs tests/studio-individual-control.test.mjs
