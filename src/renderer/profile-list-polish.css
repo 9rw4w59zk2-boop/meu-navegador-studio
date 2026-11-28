@@ -1,0 +1,97 @@
+/* Personal Studio: readable profile grid, full local proxy endpoint and scroll. */
+.workspace .profile-scroll-registry {
+  max-height: min(72vh, 880px);
+  min-height: 180px;
+  overflow-y: auto;
+  overflow-x: auto;
+  scrollbar-color: #5c447b #191526;
+  overscroll-behavior: contain;
+}
+.workspace .profile-scroll-registry thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  box-shadow: 0 1px 0 #49385d;
+}
+.workspace .profile-scroll-registry thead th {
+  background: #242139;
+}
+.workspace .profile-scroll-registry tbody tr.profile-row-open {
+  background: rgba(18, 107, 65, .11);
+  box-shadow: inset 3px 0 #2caa72;
+}
+.workspace .profile-scroll-registry tbody tr.profile-row-open:hover {
+  background: rgba(18, 107, 65, .17);
+}
+.workspace .profile-scroll-registry .profile-proxy-cell {
+  display: flex;
+  min-width: 115px;
+  max-width: 220px;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  overflow: hidden;
+  text-align: left;
+  color: #e7e1f4;
+}
+.workspace .profile-scroll-registry .profile-proxy-type {
+  font-size: 10.5px;
+  font-weight: 650;
+  color: #ad9fe6;
+}
+.workspace .profile-scroll-registry .profile-proxy-endpoint {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  color: #f3effb;
+}
+.workspace .profile-scroll-registry .profile-proxy-error {
+  color: #ffb5ba;
+  font-size: 10px;
+}
+.workspace .profile-scroll-registry .profile-browser-version {
+  display: inline-flex;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: #25243b;
+  border: 1px solid #3f3b57;
+  color: #e8e6f7;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  font-size: 12px;
+}
+.workspace .profile-scroll-registry .row-actions > button.profile-close-action {
+  background: #4a202b;
+  color: #ffb8bd;
+  border: 1px solid #d44c5e;
+  font-weight: 650;
+}
+.workspace .profile-scroll-registry .row-actions > button.profile-close-action:hover:not(:disabled) {
+  background: #71303c;
+  color: white;
+}
+.workspace .profile-scroll-registry .row-actions > button.profile-open-action {
+  background: #2d2047;
+  color: #eccdfb;
+  border: 1px solid #7350a0;
+}
+.workspace .profile-scroll-registry .row-actions > button.profile-open-action:hover:not(:disabled) {
+  background: #513175;
+}
+.workspace .profile-scroll-registry .badge.closed {
+  color: #9ba9ca;
+  background: #28263e;
+}
+.workspace .profile-scroll-indicator {
+  color: #a69cbd;
+  font-size: 12px;
+  white-space: nowrap;
+}
+@media (max-height: 750px) {
+  .workspace .profile-scroll-registry {max-height: 57vh;}
+}
