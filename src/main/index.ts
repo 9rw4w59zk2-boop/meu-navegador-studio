@@ -112,7 +112,7 @@ async function start() {
       title:'Confirmar importação Incogniton',
       message:'Importar até '+parsed.rows.length+' perfis no Modo Normal?',
       detail:'Prévia: '+sample+(parsed.rows.length>5?'…':'')+'\n\n'
-        +'Serão importados nome, grupo, fuso, WebRTC, proxy e fingerprint Studio (se informado). '
+        +'Serão importados nome e grupo. Você escolherá separadamente se deseja trazer proxies, atribuir fingerprints e aplicar os ajustes manuais da referência. '
         +'Você poderá optar por atualizar apenas proxy/fingerprint de perfis já existentes. '
         +'Credenciais do proxy serão protegidas pelo Windows. Cookies, sessões, histórico, extensões e fingerprints proprietárias não são transferidos.\n\n'
         +warning+'\n\nO arquivo original não será alterado.',
