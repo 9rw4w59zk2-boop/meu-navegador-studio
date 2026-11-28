@@ -1,0 +1,103 @@
+name: Publicar Studio Windows com atualizacao no aplicativo
+
+on:
+  push:
+    branches:
+      - release/1.0.0-atualizacao-instalacao
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+concurrency:
+  group: studio-win-updates
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - name: Obter codigo
+        uses: actions/checkout@v4
+      - name: Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Dependencias
+        run: npm ci --no-audit --no-fund
+      - name: Verificar compilador Electron
+        shell: pwsh
+        run: |
+          if (!(Test-Path node_modules/electron/dist/electron.exe)) {
+            node node_modules/electron/install.js
+          }
+          if (!(Test-Path node_modules/electron/dist/electron.exe)) {
+            throw 'Electron x64 indisponivel.'
+          }
+      - name: Versao crescente para o atualizador
+        shell: pwsh
+        run: |
+          $version = "1.1.${{ github.run_number }}"
+          npm version $version --no-git-tag-version --ignore-scripts
+          "STUDIO_VERSION=$version" >> $env:GITHUB_ENV
+          "STUDIO_TAG=v$version" >> $env:GITHUB_ENV
+      - name: TypeScript e build
+        run: npm run build
+      - name: Testes de regressao
+        run: npm run test:modules
+      - name: Validar que o pacote NAO modifica motor ou catalogo externo
+        shell: pwsh
+        run: |
+          $cfg = Get-Content electron-builder.app-only.yml -Raw
+          if ($cfg -match 'afterPack:|studio-engines.nsh|bundled-engines') {
+            throw 'A configuracao de atualizacao nao pode instalar o Chromium.'
+          }
+          if ($cfg -match 'dolphin-fingerprints-extended') {
+            throw 'O catalogo externo nao deve ser substituido.'
+          }
+      - name: Gerar NSIS x64 com metadados electron-updater
+        shell: pwsh
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          npx electron-builder --win nsis --x64 --publish never --config electron-builder.app-only.yml
+      - name: Validar instalador e feed de atualizacao
+        shell: pwsh
+        run: |
+          $setup = @(Get-ChildItem release/studio -File -Filter 'Meu-Navegador-Studio-Setup-*.exe')
+          $feed = 'release/studio/latest.yml'
+          if ($setup.Count -ne 1 -or !(Test-Path $feed)) {
+            throw 'Instalador NSIS ou latest.yml ausente.'
+          }
+          $metadata = Get-Content $feed -Raw
+          if ($metadata -notmatch [regex]::Escape($env:STUDIO_VERSION)) {
+            throw 'Versao do feed nao corresponde ao instalador.'
+          }
+          $hash = Get-FileHash $setup[0].FullName -Algorithm SHA256
+          "$($hash.Hash)  $($setup[0].Name)" | Set-Content release/studio/SHA256SUMS.txt
+      - name: Guardar artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: Meu-Navegador-Studio-Windows-${{ github.run_number }}
+          path: |
+            release/studio/*.exe
+            release/studio/*.blockmap
+            release/studio/latest.yml
+            release/studio/SHA256SUMS.txt
+          retention-days: 30
+          if-no-files-found: error
+      - name: Publicar atualizacao no GitHub Releases
+        if: github.ref == 'refs/heads/release/1.0.0-atualizacao-instalacao'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $assets = @(Get-ChildItem release/studio -File | Where-Object {
+            $_.Name -match '\.exe$|\.blockmap$|^latest\.yml$|^SHA256SUMS\.txt$'
+          } | ForEach-Object { $_.FullName })
+          if ($assets.Count -lt 3) { throw 'Artefatos incompletos; release nao sera publicada.' }
+          gh release create $env:STUDIO_TAG $assets --repo "${{ github.repository }}" --target "${{ github.sha }}" --title "Meu Navegador Studio $env:STUDIO_VERSION" --notes "Atualizacao somente do Studio. Chromium 160, v8.dll personalizada, perfis e fingerprints externos nao sao substituidos. Requer instalacao anterior com motor configurado." --latest
