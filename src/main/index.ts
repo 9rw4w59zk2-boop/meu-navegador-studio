@@ -164,9 +164,13 @@ async function start() {
             ?{username:row.proxyUsername,password:row.proxyPassword}:null;
           if(credentials&&row.proxyUrl.includes('@'))
             throw Error('Proxy contém credenciais duplicadas na URL e nas colunas de usuário/senha.');
+          // Incogniton may export a plain host:port instead of a URI.
+          // Normalize only for the credential staging flow, never log the URL.
+          const normalized=/^[a-z][a-z0-9+.-]*:\/\//i.test(row.proxyUrl)
+            ?row.proxyUrl:'http://'+row.proxyUrl;
           const raw=credentials
-            ?row.proxyUrl.replace('://','://'+encodeURIComponent(credentials.username)+':'+encodeURIComponent(credentials.password)+'@')
-            :row.proxyUrl;
+            ?normalized.replace('://','://'+encodeURIComponent(credentials.username)+':'+encodeURIComponent(credentials.password)+'@')
+            :normalized;
           const staged=profiles.paste.stage(raw)[0];
           endpoint=endpointOf({scheme:staged.scheme??'http',host:staged.host,port:staged.port});
           if(staged.ticket){ticket=staged.ticket;auth={ticket};}
