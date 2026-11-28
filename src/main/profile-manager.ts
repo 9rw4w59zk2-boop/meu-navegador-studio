@@ -35,6 +35,8 @@ export class ProfileManager {
   }
 
   runningCount(){return this.windows.size+this.external.runningCount();}
+  launchPolicyAudit(id:string){return this.external.launchPolicyAudit(id);}
+
 
   list() {
     const views = this.proxies.views();
