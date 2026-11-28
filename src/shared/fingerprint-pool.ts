@@ -27,6 +27,8 @@ export interface ManualFieldPlan {
   issues:string[];
 }
 export interface PoolResult {
+  /** Present only for an opt-in expanded catalog (historical, not measured). */
+  catalogDigest?:string;manualOnly?:true;
   native:PoolHardware;
   version:string; total:number; distinct:number; distinctWindows:number; originalMatches:number;
   eligible:{id:string;label:string;configuration:string;windowSize:string;hardware?:PoolHardware;graphics?:CatalogGraphics;manual:ManualFieldPlan}[];
@@ -221,6 +223,7 @@ export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):s
     return [choice.id];
   }
   if(choice?.mode!=='auto')throw Error('Escolha uma referência ou a seleção automática.');
+  if(result.manualOnly)throw Error('Catálogo ampliado: seleção automática desativada durante a homologação de um perfil.');
   // With individual hardware support, auto batches pick distinct CPU/RAM pairs
   // that already passed manualFieldPlan — never invent GPU fields, never treat
   // window-only differences as separate hardware identities.

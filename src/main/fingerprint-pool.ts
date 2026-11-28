@@ -5,18 +5,21 @@ import {chromium} from 'playwright-core';
 import {assessPool,decodeEntry,type EngineReading,type PoolResult} from '../shared/fingerprint-pool';
 
 export const poolDigest='05b3937fc090e9f774aafdbc68c25865305cc9db4f135102d677b9505badd06b';
-export async function importPool(file:string):Promise<unknown[]> {
+export interface CatalogExpectation {sha256:string;count:number;extended?:boolean}
+export async function importPool(file:string,expected:CatalogExpectation={sha256:poolDigest,count:2000}):Promise<unknown[]> {
+  if(!/^[a-f0-9]{64}$/.test(expected.sha256) || !Number.isSafeInteger(expected.count) ||
+     expected.count<1 || expected.count>20000)throw Error('Manifesto de fingerprints inválido.');
   const bytes=await readFile(file);
-  if(createHash('sha256').update(bytes).digest('hex')!==poolDigest)throw Error('O hash SHA-256 do catálogo diverge da revisão importada.');
+  if(createHash('sha256').update(bytes).digest('hex')!==expected.sha256)throw Error('O hash SHA-256 do catálogo diverge do manifesto verificado.');
   const doc=JSON.parse(bytes.toString('utf8'));
-  if(!Array.isArray(doc.fingerprints)||doc.fingerprints.length!==2000)throw Error('Catálogo incompleto.');
+  if(!Array.isArray(doc.fingerprints)||doc.fingerprints.length!==expected.count)throw Error('Catálogo incompleto ou com contagem divergente.');
   return doc.fingerprints;
 }
 
 // The page sees only names of capabilities. Its response also contains the HTTP
 // fields that the engine itself sent after negotiating Accept-CH on loopback.
-export async function measurePool(file:string,binary:string,version:string,detailed=false,allowNativeLimits=false):Promise<PoolResult>{
-  const rows=await importPool(file),glKeys=new Set<string>(),gpuKeys=new Set<string>();
+export async function measurePool(file:string,binary:string,version:string,detailed=false,allowNativeLimits=false,expected?:CatalogExpectation):Promise<PoolResult>{
+  const rows=await importPool(file,expected),glKeys=new Set<string>(),gpuKeys=new Set<string>();
   for(const row of rows){try{const e=decodeEntry(row,'');Object.keys(e.gl).forEach(k=>glKeys.add(k));Object.keys(e.gpu.limits).forEach(k=>gpuKeys.add(k));}catch{/* Invalid rows are counted in the final report. */}}
   const path='/'+randomUUID();
   const server=http.createServer((req,res)=>{
@@ -59,7 +62,8 @@ export async function measurePool(file:string,binary:string,version:string,detai
     let timer:ReturnType<typeof setTimeout>|undefined;
     try{
       const timeout=new Promise<never>((_,fail)=>{timer=setTimeout(()=>fail(Error('O motor não respondeu à leitura das APIs.')),15000);});
-      return assessPool(rows,await Promise.race([readingPromise,timeout]) as EngineReading,detailed,allowNativeLimits);
+      return {...assessPool(rows,await Promise.race([readingPromise,timeout]) as EngineReading,detailed,allowNativeLimits),
+        ...(expected?.extended?{catalogDigest:expected.sha256,manualOnly:true as const}:{})};
     }finally{clearTimeout(timer);}
   }finally{try{await browser?.close();}finally{server.closeAllConnections();await new Promise<void>(r=>server.close(()=>r()));}}
 }
