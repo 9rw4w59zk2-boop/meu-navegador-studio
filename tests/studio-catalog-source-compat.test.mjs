@@ -34,10 +34,12 @@ test('lote de 20 referências distintas do catálogo verificado respeita limite 
  assert.equal(new Set(ids).size,20);
  assert.throws(()=>selectEntries(many,{mode:'auto'},101),/Quantidade/);
 });
-test('não cria lote quando faltam combinações realmente distintas',()=>{
+test('não bloqueia lote quando CPU/RAM se repetem; IDs únicos permanecem disponíveis',()=>{
  const duplicates={manualOnly:true,supportsIndividualHardware:false,eligible:[
   {id:'dolphin-0001',configuration:'same'},
   {id:'dolphin-0002',configuration:'same'}
  ]};
- assert.throws(()=>selectEntries(duplicates,{mode:'auto'},2),/insuficientes/);
+ const ids=selectEntries(duplicates,{mode:'auto'},2);
+ assert.equal(ids.length,2);
+ assert.equal(new Set(ids).size,2);
 });
