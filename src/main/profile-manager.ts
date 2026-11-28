@@ -447,16 +447,18 @@ export class ProfileManager {
     this.windows.get(profile.id)?.window.close();
   }
 
-  async remove(input: unknown, parent: BrowserWindow) {
+  async remove(input: unknown, parent: BrowserWindow, confirmedInStudio=false) {
     const profile = this.available(input);
     if (this.external.active(profile.id) || this.windows.has(profile.id)) throw new Error('Feche a janela do perfil antes de excluí-lo.');
     this.confirming.add(profile.id);
     try {
+      if(!confirmedInStudio){
       const choice = await dialog.showMessageBox(parent, { type: 'warning', title: 'Excluir perfil',
         message: 'Excluir o perfil “' + profile.name + '”?',
         detail: 'Os dados de navegação e as configurações deste perfil serão apagados.',
         buttons: ['Cancelar', 'Excluir perfil'], defaultId: 0, cancelId: 0, noLink: true });
       if (choice.response !== 1) return false;
+      }
       this.inspectors.get(profile.id)?.window.destroy();
       if(profile.engine==='privacy160')await this.external.ensureIdle(profile.id);
       this.store.markDeleting(profile.id);
