@@ -410,6 +410,7 @@ async function start() {
     edit: (_parent: BrowserWindow, id: unknown, settings: unknown) => profiles.edit(id, settings),
     duplicate: (_parent: BrowserWindow, id: unknown) => profiles.duplicate(id),
     remove: (parent: BrowserWindow, id: unknown) => profiles.remove(id, parent),
+    removeConfirmed: (parent: BrowserWindow, id: unknown) => profiles.remove(id,parent,true),
     openNormal: (parent:BrowserWindow,id:unknown)=>profiles.open(id,parent,'normal'),
     normalInspector: (_parent:BrowserWindow,id:unknown)=>profiles.normalInspector(id),
     openLaboratory: (parent: BrowserWindow, id: unknown) => profiles.open(id, parent,'laboratory'),
