@@ -114,10 +114,10 @@ export function parseIncognitonCsv(contents:string):IncognitonImportPreview {
       throw Error('Linha '+(index+2)+': tipo de proxy desconhecido.');
     const endpoint=proxyUrl || (proxyHost?`${proxyType.toLowerCase()==='socks5h'?'socks5':proxyType.toLowerCase()}://${proxyHost}:${proxyPort}`:null);
     if((proxyUsername||proxyPassword)&&!endpoint)throw Error('Linha '+(index+2)+': credenciais sem endereço de proxy.');
-    if(endpoint && (endpoint.length>4096 || /[\\x00-\\x1f\\x7f]/.test(endpoint)))
+    if(endpoint && (endpoint.length>4096 || /[\x00-\x1f\x7f]/.test(endpoint)))
       throw Error('Linha '+(index+2)+': endereço de proxy inválido.');
     const fp=key(values,'studio_fingerprint_id');
-    if(fp && fp!=='auto' && !/^dolphin-\\d{4,6}$/.test(fp))
+    if(fp && fp!=='auto' && !/^dolphin-\d{4,6}$/.test(fp))
       throw Error('Linha '+(index+2)+': studio_fingerprint_id deve ser auto ou um ID dolphin-0001 válido.');
     const notes=key(values,'profile_notes');
     if(notes)warnings.push('Notas do Incogniton não são transferidas (linha '+(index+2)+').');
