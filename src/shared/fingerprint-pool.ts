@@ -232,14 +232,17 @@ export function selectEntries(result:PoolResult,choice:CatalogChoice,n:number):s
   }
   if(choice?.mode!=='auto')throw Error('Escolha uma referência ou a seleção automática.');
 
-  // With individual hardware support, auto batches pick distinct CPU/RAM pairs
-  // that already passed manualFieldPlan — never invent GPU fields, never treat
-  // window-only differences as separate hardware identities.
+  // A fingerprint record has its own stable ID. Multiple records may share the
+  // same CPU/RAM pair; that does not justify hiding them from selection.
+  // Never invent capabilities: only include records whose hardware constraints
+  // are applicable to this Chromium build. Prefer unique records per batch.
   const pool=result.supportsIndividualHardware
     ? result.eligible.filter(e=>e.manual.limits && e.hardware)
     : result.eligible;
-  const ids=[...new Map(pool.map(e=>[e.configuration,e.id])).values()];
-  if(ids.length<n)throw Error('Registros compatíveis insuficientes para este lote sem repetição. Solicitados: '+n+'. Configurações distintas disponíveis: '+ids.length+'.');
-  for(let i=0;i<n;i++){const j=i+Math.floor(Math.random()*(ids.length-i));[ids[i],ids[j]]=[ids[j],ids[i]];}
-  return ids.slice(0,n);
+  const ids=[...new Set(pool.map(e=>e.id))];
+  if(!ids.length)throw Error('Nenhuma referência do catálogo é compatível com este motor.');
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]];}
+  // For batches larger than the number of applicable records, reuse IDs rather
+  // than blocking creation; each resulting profile retains its own storage.
+  return Array.from({length:n},(_,i)=>ids[i%ids.length]);
 }
