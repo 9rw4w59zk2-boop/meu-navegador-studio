@@ -1,3 +1,4 @@
+import {startIndividualControl} from './individual-control';
 import {prepareClientRectsExtension} from './client-rects-extension';
 import {probeDeclaredWebGL,diagnoseDeclaredWebGL} from './advanced-webgl-probe';
 import {auditControlFlags,type ControlModeAudit} from './automation-control-audit';
@@ -327,20 +328,31 @@ export class ExternalEngine {
       context.once('close',releaseUse);context.browser()?.once('disconnected',releaseUse);
       return context;
     }
-    const endpointFile=join(folder,'DevToolsActivePort');
-    const previous=await readEndpointRecord(endpointFile);
-    const launchArgs=[...args,...backgroundArgs,...linuxArgs,
-      '--remote-debugging-port=0','--remote-debugging-address=127.0.0.1','about:blank'];
-    const child=spawn(checkedBinary,launchArgs,{env,stdio:'ignore',windowsHide:false});
+    const baseArgs=[...args,...backgroundArgs,...linuxArgs];
+    const spawnNavigation=(control:string[])=>spawn(checkedBinary,[...baseArgs,...control,'about:blank'],{env,stdio:'ignore',windowsHide:false});
+    const connect=(url:string,timeout:number)=>chromium.connectOverCDP(url,{timeout});
+    const automatic=async()=>{
+      const endpointFile=join(folder,'DevToolsActivePort');
+      const previous=await readEndpointRecord(endpointFile);
+      const args=['--remote-debugging-port=0','--remote-debugging-address=127.0.0.1'];
+      const child=spawnNavigation(args);
+      try{
+        const deadline=Date.now()+120000;
+        const endpoint=await waitForProfileEndpoint(endpointFile,previous,child,deadline);
+        const browser=await whileBrowserIsAlive(child,()=>connect(endpoint,Math.max(1,deadline-Date.now())));
+        return {child,browser,args};
+      }catch(error){child.kill();throw error;}
+    };
+    const control=process.platform==='win32' && this.store.workspace==='advanced' && process.env.STUDIO_CDP_RECOVERY!=='1'
+      ? await startIndividualControl(spawnNavigation,connect) : await automatic();
+    const {child,browser}=control;
+    const launchArgs=[...baseArgs,...control.args];
     const policyNames=new Set(['--gp-private-hardware','--gp-utc','--disable-webgl2',
       '--gp-block-canvas-readback','--enable-features','--disable-features',
       '--gp-canvas-noise-seed','--webrtc-ip-handling-policy','--lang','--accept-lang',
       '--force-device-scale-factor','--window-size','--use-screen-work-area']);
     const policySwitches=launchArgs.filter(arg=>policyNames.has(arg.split('=')[0]));
     try{
-      const deadline=Date.now()+120000;
-      const endpoint=await waitForProfileEndpoint(endpointFile,previous,child,deadline);
-      const browser=await whileBrowserIsAlive(child,()=>chromium.connectOverCDP(endpoint,{timeout:Math.max(1,deadline-Date.now())}));
       // Prefer the persistent context Chromium already opened — never create a
       // Playwright context with viewport/screen (DeviceMetricsOverride crash).
       const context=browser.contexts()[0]??await browser.newContext({viewport:null});

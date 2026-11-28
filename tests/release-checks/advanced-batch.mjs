@@ -13,6 +13,8 @@ import {isolatedStudio} from './isolated-studio.mjs';
 assert.equal(process.platform,'win32','Execute este ensaio no Windows.');
 const executable=process.argv[2];
 assert.ok(executable,'Informe o caminho do executável Studio instalado.');
+const controlRun=process.argv.includes('--control-one')||process.argv.includes('--control-ten');
+const count=process.argv.includes('--control-one')?1:10;
 const publicIpEnabled=process.env.STUDIO_QA_PUBLIC_IP==='1';
 const {version}=JSON.parse(await readFile('package.json','utf8'));
 const reportDir=resolve('test-results/advanced-batch-'+version,publicIpEnabled?'public-ip':'local',new Date().toISOString().replace(/[:.]/g,'-'));
@@ -21,7 +23,7 @@ const requests=[];
 const server=createServer((req,res)=>{
   requests.push({path:req.url,at:Date.now()});
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-  res.end('<!doctype html><title>Ensaio local de dez perfis</title><h1>Perfil em execução</h1><script>localStorage.setItem("studio-batch","persistente");fetch("/executado");</script>');
+  res.end('<!doctype html><title>Ensaio local de dez perfis</title><h1>Perfil em execução</h1><script>localStorage.setItem("studio-batch","persistente");fetch("/executado?webdriver="+navigator.webdriver);</script>');
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const run=promisify(execFile);
@@ -91,19 +93,19 @@ try{
     try{
     report.version=await page.evaluate(async()=> (await window.desktop.studio.updateStatus()).current);
     assert.equal(report.version,version,'O executável em teste precisa corresponder à versão da fonte.');
-    if(!publicIpEnabled){await verifyInstalledForms(page);report.installedForms=true;}
+    if(!publicIpEnabled && !controlRun){await verifyInstalledForms(page);report.installedForms=true;}
     await page.evaluate(async ({site,publicIp})=>{
       await window.desktop.advanced.call('salvarConfig',[{siteInicial:site,conferirIp:publicIp,
         usarListaDeProxies:false,testarProxyAntes:false,aberturasSimultaneas:2,intervaloEntreAberturasMs:1500,
         limitadorRam:false,limparRamAuto:false,reabrirSeCair:true,tentativasReabrir:3,manterAtivas:true}]);
     },{site:`http://127.0.0.1:${server.address().port}/`,publicIp:report.publicIpEnabled});
-    const created=await page.evaluate(async site=>window.desktop.advanced.call('criarEmMassa',[{
-      quantidade:10,nomeBase:'Ensaio local',comecarDe:1,modoProxy:'nenhum',tipoProxy:'http',etiqueta:'QA-041',
+    const created=await page.evaluate(async ([site,count])=>window.desktop.advanced.call('criarEmMassa',[{
+      quantidade:count,nomeBase:'Ensaio local',comecarDe:1,modoProxy:'nenhum',tipoProxy:'http',etiqueta:'QA-041',
       sistema:'windows',site,site2:site+'segunda',abrirAoCriar:true,tempoAberto:{modo:'sem-limite',minutos:10,de:5,ate:15},
       recarregar:{modo:'sem-limite',minutos:10,de:5,ate:15},cookies:'desligado'
-    }]),`http://127.0.0.1:${server.address().port}/`);
+    }]),[`http://127.0.0.1:${server.address().port}/`,count]);
     report.created=created.feitos;
-    assert.equal(created.feitos,10);assert.deepEqual(created.erros,[]);
+    assert.equal(created.feitos,count);assert.deepEqual(created.erros,[]);
     const record=async()=>{
       const value=await page.evaluate(async()=>({state:await window.desktop.advanced.call('estado',[]),
         profiles:await window.desktop.advancedProfiles.list(),counts:await window.desktop.workspace.running()}));
@@ -116,13 +118,13 @@ try{
     while(Date.now()<deadline){
       const sample=await record();
       if(sample.profiles.some(p=>p.status==='erro'))throw Error('Um perfil terminou em erro; consulte o relatório do ensaio.');
-      if(sample.open===10 && sample.profiles.filter(p=>p.status==='ok').length===10)break;
+      if(sample.open===count && sample.profiles.filter(p=>p.status==='ok').length===count)break;
       await wait(500);
     }
     const complete=await record();
-    assert.equal(complete.open,10,'Os dez perfis não permaneceram abertos.');
-    assert.equal(complete.profiles.filter(p=>p.status==='ok').length,10);
-    assert.ok(requests.filter(r=>r.path==='/executado').length>=10);
+    assert.equal(complete.open,count,'Os dez perfis não permaneceram abertos.');
+    assert.equal(complete.profiles.filter(p=>p.status==='ok').length,count);
+    assert.ok(requests.filter(r=>r.path.startsWith('/executado?webdriver=')).length>=count);
     const slot=await page.evaluate(async()=> (await window.desktop.advanced.call('estado',[])).navegadores[0].slot);
     const tabs=()=>page.evaluate(slot=>window.desktop.advanced.call('abasNavegador',[slot]),slot);
     const openedTabs=await tabs();
@@ -137,27 +139,40 @@ try{
     const nativeStart=await windowsBrowsers(catalog);
     report.windowsStart=nativeStart;
     assert.ok(nativeStart.every(p=>p.keepActive),'Política nativa de segundo plano ausente.');
-    assert.equal(nativeStart.length,10,'O Windows não confirmou os dez processos principais.');
-    assert.equal(nativeStart.filter(p=>p.window).length,10,'O Windows não confirmou as dez janelas.');
+    assert.equal(nativeStart.length,count,'O Windows não confirmou os dez processos principais.');
+    assert.equal(nativeStart.filter(p=>p.window).length,count,'O Windows não confirmou as dez janelas.');
+    if(controlRun){
+      const pids=new Set(nativeStart.map(p=>p.pid));
+      const {stdout}=await run('netstat.exe',['-ano'],{windowsHide:true});
+      const listeners=stdout.split(/\r?\n/).map(l=>l.trim().split(/\s+/)).filter(
+        ([proto,,remote,,owner])=>proto==='TCP' && pids.has(Number(owner)) && ['0.0.0.0:0','[::]:0'].includes(remote));
+      assert.ok(listeners.every(([,addr])=>addr.startsWith('127.0.0.1:')));
+      report.uniqueListeners=new Set(listeners.map(([,addr])=>addr)).size;
+      assert.equal(report.uniqueListeners,count);
+      assert.equal(new Set(listeners.map(row=>row[4])).size,count);
+      report.webdriver=[...new Set(requests.filter(r=>r.path.startsWith('/executado?webdriver=')).map(r=>r.path.split('=').pop()))];
+    }
     // Observe beyond several scheduler ticks; this is bounded acceptance, not a
     // claim about hours of uptime or every Windows/driver configuration.
-    for(let n=0;n<30;n++){
+    for(let n=0;n<(controlRun?5:30);n++){
       await wait(1000);const sample=await record();
-      assert.equal(sample.open,10,'Um perfil fechou durante a observação.');
+      assert.equal(sample.open,count,'Um perfil fechou durante a observação.');
       assert.ok(sample.profiles.every(p=>p.status==='ok'&&p.quedas===0&&!p.fechaEm),'Fechamento, recuperação ou temporizador inesperado.');
     }
-    const normal=await page.evaluate(()=>window.desktop.profiles.create({name:'Normal durante lote',group:'QA-041',home:'',engine:'privacy160'}));
-    await page.evaluate(id=>window.desktop.profiles.openNormal(id),normal);
-    assert.equal((await record()).advanced,10);
-    await page.evaluate(id=>window.desktop.profiles.close(id),normal);
-    assert.equal((await record()).advanced,10);
-    const afterNormal=await record();
-    assert.equal(afterNormal.normal,0);
-    assert.equal(afterNormal.open,10);
+    if(!controlRun){
+      const normal=await page.evaluate(()=>window.desktop.profiles.create({name:'Normal durante lote',group:'QA-041',home:'',engine:'privacy160'}));
+      await page.evaluate(id=>window.desktop.profiles.openNormal(id),normal);
+      assert.equal((await record()).advanced,count);
+      await page.evaluate(id=>window.desktop.profiles.close(id),normal);
+      assert.equal((await record()).advanced,count);
+      const afterNormal=await record();
+      assert.equal(afterNormal.normal,0);
+      assert.equal(afterNormal.open,count);
+      report.ipConfirmed=afterNormal.ipConfirmed;
+    }
     const nativeEnd=await windowsBrowsers(catalog);
     report.windowsEnd=nativeEnd;
     assert.deepEqual(nativeEnd.filter(p=>p.window).map(p=>p.pid).sort(),nativeStart.map(p=>p.pid).sort());
-    report.ipConfirmed=afterNormal.ipConfirmed;
     await page.evaluate(()=>window.desktop.advanced.call('encerrarTodos',[]));
     assert.equal((await record()).advanced,0);
     let remaining=await windowsBrowsers(catalog);
