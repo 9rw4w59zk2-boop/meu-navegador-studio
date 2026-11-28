@@ -350,8 +350,10 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
             setImporting(true);setError('');setNotice('');
             try{
               const result=await window.desktop.importIncognitonCsv();
-              if(result)setNotice('Incogniton: '+result.created+' perfis importados; '+result.skipped+
-                ' nomes já existentes ignorados. Verifique proxy, cookies e configurações antes de abrir.');
+              if(result){
+                 setNotice('Incogniton: '+result.created+' criados, '+result.skipped+' nomes existentes preservados e '+result.failed+' falhas. Proxies e fingerprints indicados no CSV foram associados aos novos perfis.');
+                 if(result.failed)setError(result.errors.join(' | '));
+               }
             }catch(err){setError(message(err));}
             finally{setImporting(false);}
           }}>{importing?'Importando…':'Importar Incogniton (CSV)'}</button>
