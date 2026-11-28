@@ -71,13 +71,18 @@ export async function checkCatalog(key:unknown,workspace:'normal'|'advanced'='no
 export async function reserveReferences(key:string,choice:CatalogChoice|undefined,n:number,workspace:'normal'|'advanced'='normal'):Promise<CatalogReceipt[]>{
   if(choice===undefined||n===0)return [];
   const pool=await checkCatalog(key,workspace);
-  if(pool.manualOnly && choice.source!=='expanded')
-    throw Error('Selecione o catálogo ampliado explicitamente.');
+  // Existing favorites and older UI builds may have omitted the source discriminator.
+  // The verified local/bundled manifest is authoritative; never reinterpret a
+  // built-in catalog as expanded or accept a mismatched explicit source.
+  if(pool.manualOnly && choice.source!==undefined && choice.source!=='expanded')
+    throw Error('Catálogo ampliado selecionado com origem incompatível.');
   if(!pool.manualOnly && choice.mode==='manual' && choice.source==='expanded')
     throw Error('O catálogo ampliado não está ativo neste modo.');
   if(pool.manualOnly && n>(workspace==='advanced'?10:1))
     throw Error('Limite experimental: 1 Normal ou 10 Avançados por lote.');
-  return selectEntries(pool,choice,n).map(id=>{
+  const normalizedChoice=pool.manualOnly && choice.source===undefined
+    ? {...choice,source:'expanded' as const}:choice;
+  return selectEntries(pool,normalizedChoice,n).map(id=>{
     const entry=pool.eligible.find(e=>e.id===id)!;
     return {id,sha256:pool.catalogDigest??poolDigest,version:pool.version,native:pool.native,hardware:entry.hardware,graphics:entry.graphics,windowSize:entry.windowSize,...(pool.manualOnly?{trial:true as const}:{})};
   });
