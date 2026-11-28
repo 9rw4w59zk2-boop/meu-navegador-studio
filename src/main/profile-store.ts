@@ -148,7 +148,11 @@ export class ProfileStore {
     CREATE TRIGGER IF NOT EXISTS delete_profile_catalog AFTER DELETE ON profiles
       BEGIN DELETE FROM catalog_references WHERE profile=OLD.id; END;
     CREATE TRIGGER IF NOT EXISTS delete_compat_catalog AFTER DELETE ON compatibility_profiles
-      BEGIN DELETE FROM catalog_references WHERE profile=OLD.id; END;`);
+      BEGIN DELETE FROM catalog_references WHERE profile=OLD.id; END;
+    -- Some legacy catalogs leave foreign_keys OFF. Always release the trial
+    -- slot when its profile is finally deleted, even without FK cascades.
+    CREATE TRIGGER IF NOT EXISTS release_experimental_slot AFTER DELETE ON profiles
+      BEGIN DELETE FROM experimental_catalog_slot WHERE profile=OLD.id; END;`);
     // Additive table. Older managers can still open the same catalogue.
     this.db.exec(`CREATE TABLE IF NOT EXISTS profile_media (
       id TEXT PRIMARY KEY REFERENCES profiles(id) ON DELETE CASCADE,
@@ -159,7 +163,7 @@ export class ProfileStore {
 
   recordCatalog(id:string,receipt:{id:string;sha256:string;version:string;windowSize?:string;trial?:true}){
     // Inside ProfileStore.create() transaction: atomically reserve exactly
-    // one Normal profile. Deleting it releases the slot via ON DELETE CASCADE.
+    // one Normal profile. A delete trigger releases the slot, even with FK OFF.
     if(receipt.trial){
       if(this.workspace!=='normal')throw Error('Fingerprint ampliada só pode ser testada no Modo Normal.');
       if(this.db.prepare('SELECT profile FROM experimental_catalog_slot WHERE slot=1').get())
@@ -318,6 +322,8 @@ export class ProfileStore {
   }
   duplicate(id: unknown): string {
     const source = this.get(id);
+    if(this.db.prepare('SELECT profile FROM experimental_catalog_slot WHERE profile=?').get(source.id))
+      throw Error('Não é possível duplicar o único perfil Normal com fingerprint ampliada enquanto o teste estiver em andamento.');
     if(source.engine!=='privacy160')throw Error('Dados de perfil legado preservados. Crie um novo perfil Chromium 160.');
     const copy = randomUUID();
     const now = Date.now();
