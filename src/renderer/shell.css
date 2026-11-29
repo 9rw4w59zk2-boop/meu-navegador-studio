@@ -369,3 +369,64 @@
     width:1260px!important;min-width:1260px!important;max-width:1260px!important;
   }
 }
+
+
+/* UI readability revision: avoids fixed-width clipping while increasing
+   readability on large/high-DPI desktop windows. Normal mode only. */
+.workspace:has(.normal-surface:not([hidden])) {--rail:clamp(226px, 13vw, 300px);}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .wordmark strong {font-size:15px!important}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .studio-navigation .side-link {font-size:13px!important;min-height:38px!important}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree button {font-size:12.5px!important;min-height:29px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog-head,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-bulk-details,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog-count{
+  width:100%!important;max-width:none!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry {
+  width:100%!important;max-width:none!important;
+  border:1px solid #292b36!important;
+  max-height:calc(100vh - 260px)!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table {
+  width:100%!important;max-width:none!important;min-width:1220px!important;
+  table-layout:fixed!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(1){width:3%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(2){width:23%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(3){width:24%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(4){width:11%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(5){width:8%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(6){width:9%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(7){width:6%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(8){width:9%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(9){width:7%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr{height:55px!important;max-height:55px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody th{
+  font-size:14px!important;padding:8px 12px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th{
+  font-size:13px!important;padding:11px 12px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name {height:auto!important;min-height:32px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name strong {font-size:14px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name i {height:30px!important;width:30px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-endpoint{
+  font-size:13px!important;max-width:100%!important
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-cell{max-width:100%!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-group-cell,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .badge,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-browser-version {
+  font-size:13px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .row-actions>button:first-child{
+  font-size:12px!important;min-height:32px!important;min-width:52px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-row-menu>summary{font-size:22px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .group-tabs button{font-size:13px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .search-box input{font-size:13px!important}
+@media(max-width:1250px){
+  .workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table{min-width:1220px!important}
+}
