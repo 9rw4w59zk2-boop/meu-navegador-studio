@@ -159,21 +159,7 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
           : <option value="privacy160">Chromium 160.0.8176.0</option>}
       </select></label>
       {!profile && runtime && !runtime.privacy160 && <small>Instale o Chromium 160 em Configurações antes de abrir o perfil.</small>}
-      {external&&<FingerprintCatalog engine="primary" choice={catalog} individual onChange={(choice,plan)=>{setCatalog(choice);setManualFields(plan);invalidateReadiness();}}/>}
-      {profile&&external&&<div className="fingerprint-existing-edit" role="group" aria-label="Fingerprint salvo do perfil">
-        <small>Fingerprint atribuído: <strong>{chosenFingerprint??'Nenhum'}</strong></small>
-        <small>É possível substituir a referência do catálogo sem apagar cookies, sessões nem proxy. Feche o navegador antes de aplicar.</small>
-        <button type="button" className="secondary" disabled={saving||profile.open||!catalog||(catalog.mode==='manual'&&(!catalog.id||!!manualFields?.issues.length))}
-          onClick={async()=>{
-            setSaving(true);setError('');
-            try{
-              const id=await window.desktop.profiles.replaceCatalog(profile.id,catalog!);
-              setChosenFingerprint(id);setCatalog(undefined);setManualFields(undefined);
-              setSavedMessage('Fingerprint '+id+' salvo. Reabra o perfil para usar a nova referência.');
-            }catch(err){setError(message(err));}finally{setSaving(false);}
-          }}>Aplicar novo fingerprint</button>
-        {profile.open&&<small>Feche o perfil e o Inspector antes de mudar o fingerprint.</small>}
-      </div>}
+      {!profile&&external&&<FingerprintCatalog engine="primary" choice={catalog} individual onChange={(choice,plan)=>{setCatalog(choice);setManualFields(plan);invalidateReadiness();}}/>}
       {profile && <small>O motor é definido na criação do perfil.</small>}
       {!profile && <small className="engine-note" role="note">Para instalar outra versão, escolha um pacote instalável.</small>}
       <label className="wide-field">Site inicial (opcional)<input type="text" inputMode="url" placeholder="exemplo.com" value={form.home}
@@ -267,6 +253,23 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
         </Card></>}
       {!external && ['Hardware e Fingerprint','Extensões e Cookies','Outros'].includes(tab) && <p className="hint">Esta seção exige um perfil Chromium 160.</p>}
       {(profile?[view.engine]:['electron','privacy160'] as const).map(engine=><div key={engine} hidden={!identityTab||engine!==view.engine} data-draft="identity">
+        {profile&&external&&tab==='Hardware e Fingerprint'&&<Card title="Fingerprint do catálogo">
+          <FingerprintCatalog engine="primary" choice={catalog} individual onChange={(choice,plan)=>{setCatalog(choice);setManualFields(plan);invalidateReadiness();}}/>
+      {profile&&external&&<div className="fingerprint-existing-edit" role="group" aria-label="Fingerprint salvo do perfil">
+        <small>Fingerprint atribuído: <strong>{chosenFingerprint??'Nenhum'}</strong></small>
+        <small>É possível substituir a referência do catálogo sem apagar cookies, sessões nem proxy. Feche o navegador antes de aplicar.</small>
+        <button type="button" className="secondary" disabled={saving||profile.open||!catalog||(catalog.mode==='manual'&&(!catalog.id||!!manualFields?.issues.length))}
+          onClick={async()=>{
+            setSaving(true);setError('');
+            try{
+              const id=await window.desktop.profiles.replaceCatalog(profile.id,catalog!);
+              setChosenFingerprint(id);setCatalog(undefined);setManualFields(undefined);
+              setSavedMessage('Fingerprint '+id+' salvo. Reabra o perfil para usar a nova referência.');
+            }catch(err){setError(message(err));}finally{setSaving(false);}
+          }}>Aplicar novo fingerprint</button>
+        {profile.open&&<small>Feche o perfil e o Inspector antes de mudar o fingerprint.</small>}
+      </div>}
+        </Card>}
         <IdentityEditor applyMedia={value=>mediaDraft.current?.apply(value)} catalogLimits={!profile&&external&&engine==='privacy160'&&catalog?.mode==='manual'?manualFields?.limits:undefined} draft={profile?undefined:engine==='privacy160'?identityDraft:electronIdentityDraft}
           proxied={profile?!!profile.proxy:draftRoute} tab={engine===view.engine?tab:'Geral'} installedVersion={engine==='privacy160'?runtime?.privacy160:runtime?.chromium}
           generatorLimits={runtime?.generatorLimits} profile={engine===view.engine?view:{...view,engine}} done={saved=>finish('identity',saved)} workingChanged={setSaving}/></div>)}
