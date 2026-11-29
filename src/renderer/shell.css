@@ -263,3 +263,109 @@
 @media(max-width:1200px){
   .normal-surface .registry.profile-scroll-registry table {min-width:1080px!important}
 }
+
+
+/* STUDIO NORMAL GRID 2 - compact fixed column widths, no full-screen stretching */
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog-head,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-bulk-details,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog-count {
+  width:min(100%, 1410px);max-width:1410px;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry {
+  width:min(100%, 1410px)!important;max-width:1410px!important;
+  min-height:0!important;max-height:calc(100vh - 236px)!important;
+  overflow-x:auto!important;overflow-y:auto!important;
+  background:#0e1017!important;border:1px solid #262832!important;
+  border-radius:5px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table {
+  width:1360px!important;min-width:1360px!important;max-width:1360px!important;
+  table-layout:fixed!important;border-collapse:collapse!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(1){width:42px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(2){width:255px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(3){width:250px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(4){width:148px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(5){width:132px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(6){width:115px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(7){width:90px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(8){width:122px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(9){width:206px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr {
+  height:48px!important;max-height:48px!important;
+  background:#0e1017!important;border-bottom:1px solid #242630!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr:nth-child(even){background:#11131b!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr:hover{background:#1d1b28!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr.profile-row-open{background:#1b1927!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody th{
+  padding:7px 11px!important;font-size:12.5px!important;line-height:1.3!important;
+  overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th{
+  font-size:11.5px!important;padding:10px 11px!important;
+  background:#161720!important;color:#afb0be!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name {
+  height:30px!important;display:flex!important;gap:9px!important;align-items:center!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name strong {font-size:12.5px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name i{width:26px!important;height:26px!important;font-size:11px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name .identity-link,
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-name .profile-catalog-reference{
+  position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;
+  padding:0!important;margin:-1px!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-display{
+  display:flex!important;flex-direction:row!important;gap:7px!important;
+  align-items:center!important;width:100%!important;min-width:0!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-status-line{order:1;flex:none}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-health {
+  font-size:0!important;min-height:24px!important;min-width:18px!important;
+  padding:2px 3px!important;border:0!important;background:transparent!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-health span:first-child{
+  font-size:14px!important;line-height:1!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-health span:not(:first-child){display:none!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-cell {
+  order:2;flex:1 1 auto;max-width:190px!important;min-width:0!important;
+  display:block!important;overflow:hidden!important;text-overflow:ellipsis!important;
+  white-space:nowrap!important;text-align:left!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-endpoint{
+  font-size:12px!important;max-width:190px!important;display:block!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-reveal{
+  order:3;flex:none;font-size:0!important;min-width:0!important;
+  color:#b893d2!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-proxy-reveal::after{
+  content:"•••";font-size:12px;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry .tags span {font-size:11px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .badge {font-size:11.5px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .profile-browser-version{font-size:11.5px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .row-actions {
+  justify-content:flex-end!important;gap:9px!important;width:100%!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .row-actions>button:first-child{
+  font-size:11.5px!important;min-height:30px!important;min-width:65px!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry tbody td:last-child{
+  position:static!important;background:transparent!important;box-shadow:none!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-row-popover{z-index:55!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog-head{margin-bottom:3px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .filters{padding:13px 0 11px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .normal-bulk-details{margin:1px 0 7px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .search-box{max-width:320px!important;flex-basis:320px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .search-box input{font-size:12.5px!important}
+@media(max-width:1480px){
+  .workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table{
+    width:1260px!important;min-width:1260px!important;max-width:1260px!important;
+  }
+}
