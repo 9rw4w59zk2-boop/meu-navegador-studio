@@ -18,12 +18,14 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
   // handshake each time. Never retry certificate/authentication failures,
   // bypass the proxy, or change the profile's stored identity.
   const retryable=(err:unknown)=>{
-    if(!(err instanceof Error))return false;
+    if(!(err instanceof Error)||err instanceof SyntaxError||err instanceof RangeError)return false;
     if(err.message===proxyErrors.auth||err.message===proxyErrors.cert)return false;
     if(/certificado|certificate|HTTP 200|resposta excessiva|inválid|autentica/i.test(err.message))return false;
     const code=(err as NodeJS.ErrnoException).code??'';
     if(/CERT|ISSUER|SELF_SIGNED|VERIFY_LEAF|ALTNAME|UNABLE_TO_VERIFY/i.test(code))return false;
-    return err.message===proxyErrors.connection || err.message===proxyErrors.timeout ||
+    // Unknown network errors from Node/proxy implementations can omit 'code'.
+    // A fresh tunnel is still safe for a read-only GET; never for postRenewal.
+    return !code || err.message===proxyErrors.connection || err.message===proxyErrors.timeout ||
       /ECONNRESET|ETIMEDOUT|EPIPE|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ABORT_ERR|UND_ERR_SOCKET/.test(code);
   };
   let lastError:unknown;
