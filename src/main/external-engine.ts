@@ -491,7 +491,8 @@ export class ExternalEngine {
         version:1,mode:'manual',languages:[],webRTC:'inherit',referenceTimeZone:null
       };
       const effective:IdentitySettings={...base,
-        languages:[result.locale],referenceTimeZone:result.zone,
+        // Discard a UI locale from a different imported region at launch only.
+        uiLanguage:undefined,languages:[result.locale],referenceTimeZone:result.zone,
         ipRegion:{...policy,zone:false}
       };
       return {effective,region:result,observer:policy.endpoint};
