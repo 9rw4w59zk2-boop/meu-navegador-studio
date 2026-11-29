@@ -52,6 +52,34 @@ export function StudioShell({runtime,children}:{runtime?:Runtime;children:ReactN
   const [countError,setCountError]=useState('');
   const [expandedGroups,setExpandedGroups]=useState<string[]>(['Navegação']);
   const [changing,setChanging]=useState(false);
+  const [normalGroups,setNormalGroups]=useState<{name:string;count:number}[]>([]);
+  const [normalTotal,setNormalTotal]=useState(0);
+  const [normalCurrentGroup,setNormalCurrentGroup]=useState<string|null>(null);
+  useEffect(()=>{
+    let live=true;
+    const refresh=async()=>{
+      try{
+        const profiles=await window.desktop.profiles.list();
+        if(!live)return;
+        const counts=new Map<string,number>();
+        profiles.forEach(p=>counts.set(p.group||'',(counts.get(p.group||'')??0)+1));
+        try{
+          const directory=JSON.parse(localStorage.getItem('studio-normal-groups-v1')??'[]');
+          if(Array.isArray(directory))directory.forEach((g:unknown)=>{if(typeof g==='string'&&!counts.has(g))counts.set(g,0)});
+        }catch{}
+        setNormalGroups([...counts].map(([name,count])=>({name,count})).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')));
+        setNormalTotal(profiles.length);
+      }catch{/* Retain previous count while the profile service restarts. */}
+    };
+    const stop=window.desktop.profiles.onChange(()=>void refresh());
+    void refresh();
+    return()=>{live=false;stop();};
+  },[]);
+  function selectNormalGroup(name:string|null){
+    setNormalCurrentGroup(name);
+    setNormalSection('Perfis');setUpdates(false);
+    window.dispatchEvent(new CustomEvent('studio-normal-group-select',{detail:name}));
+  }
   useEffect(()=>{
     let live=true;
     const accept=(next:Mode)=>{if(!live)return;setMode(next);if(next==='advanced')setVisitedAdvanced(true);};
@@ -95,7 +123,19 @@ export function StudioShell({runtime,children}:{runtime?:Runtime;children:ReactN
         <button type="button" aria-pressed={mode==='advanced'} disabled={!ready||changing} onClick={()=>void selectMode('advanced')}>Avançado</button>
       </div>
       <nav aria-label="Navegação principal" className="studio-navigation">
-        {mode==='normal'?normalNavigation.map(item=><button type="button" key={item.section} className={'side-link '+(!updates&&normalSection===item.section?'selected':'')} aria-current={!updates&&normalSection===item.section?'page':undefined} onClick={()=>normal(item.section)}><NavigationIcon name={item.icon}/><span className="nav-label">{item.label}</span></button>):groups.map(group=><details className="nav-group" key={group} open={expandedGroups.includes(group)} onToggle={event=>{const opened=event.currentTarget.open;setExpandedGroups(previous=>previous.includes(group)===opened?previous:opened?[...previous,group]:previous.filter(value=>value!==group));}}><summary>{group}</summary><div>{advancedNavigation.filter(item=>item.group===group&&item.key!=='atualizacoes'&&item.key!=='config').map(item=><button type="button" key={item.key} className={'side-link '+(!updates&&advancedSection===item.key?'selected':'')} aria-current={!updates&&advancedSection===item.key?'page':undefined} onClick={()=>advance(item.key)}><NavigationIcon name={advancedIcons[item.key]??'profiles'}/><span className="nav-label">{item.label}</span></button>)}</div></details>)}
+        {mode==='normal'?<>
+          <button type="button" className={'side-link '+(!updates&&normalSection==='Perfis'?'selected':'')} onClick={()=>selectNormalGroup(null)}><NavigationIcon name="profiles"/><span className="nav-label">Perfis</span><span className="normal-nav-count">{normalTotal}</span></button>
+          <div className="normal-group-tree" aria-label="Grupos de perfis">
+            <button type="button" className={normalSection==='Perfis'&&normalCurrentGroup===null?'active':''} onClick={()=>selectNormalGroup(null)}>Todos ({normalTotal})</button>
+            <button type="button" className={normalSection==='Perfis'&&normalCurrentGroup===''?'active':''} onClick={()=>selectNormalGroup('')}>Sem grupo ({normalGroups.find(g=>g.name==='')?.count??0})</button>
+            {normalGroups.filter(g=>g.name).map(g=><button type="button" key={g.name} className={normalSection==='Perfis'&&normalCurrentGroup===g.name?'active':''} title={g.name} onClick={()=>selectNormalGroup(g.name)}>{g.name} ({g.count})</button>)}
+            <button type="button" className="normal-tree-create" onClick={()=>normal('Grupos')}>+ Criar grupo</button>
+          </div>
+          <div className="normal-nav-divider"/>
+          <button type="button" className={'side-link '+(!updates&&normalSection==='Biblioteca de proxies'?'selected':'')} onClick={()=>normal('Biblioteca de proxies')}><NavigationIcon name="proxy"/><span className="nav-label">Biblioteca de proxies</span></button>
+          <button type="button" className={'side-link '+(!updates&&normalSection==='Extensões'?'selected':'')} onClick={()=>normal('Extensões')}><NavigationIcon name="extension"/><span className="nav-label">Extensões</span></button>
+          <button type="button" className={'side-link '+(!updates&&normalSection==='Grupos'?'selected':'')} onClick={()=>normal('Grupos')}><NavigationIcon name="groups"/><span className="nav-label">Gerenciar grupos</span></button>
+        </>:groups.map(group=><details className="nav-group" key={group} open={expandedGroups.includes(group)} onToggle={event=>{const opened=event.currentTarget.open;setExpandedGroups(previous=>previous.includes(group)===opened?previous:opened?[...previous,group]:previous.filter(value=>value!==group));}}><summary>{group}</summary><div>{advancedNavigation.filter(item=>item.group===group&&item.key!=='atualizacoes'&&item.key!=='config').map(item=><button type="button" key={item.key} className={'side-link '+(!updates&&advancedSection===item.key?'selected':'')} aria-current={!updates&&advancedSection===item.key?'page':undefined} onClick={()=>advance(item.key)}><NavigationIcon name={advancedIcons[item.key]??'profiles'}/><span className="nav-label">{item.label}</span></button>)}</div></details>)}
       </nav>
       <div className="sidebar-utilities">
         <button type="button" className={'side-link '+(updates?'selected':'')} aria-current={updates?'page':undefined} onClick={()=>setUpdates(true)}><NavigationIcon name="updates"/><span className="nav-label">Atualizações</span></button>
@@ -105,7 +145,7 @@ export function StudioShell({runtime,children}:{runtime?:Runtime;children:ReactN
     </aside>
     {notice&&<p role="alert" className="shell-notice">{notice}</p>}
     <div className="mode-surface normal-surface" hidden={mode!=='normal'||updates}>
-      <div className="workspace-heading"><div><span className="workspace-kicker">MODO NORMAL</span><h1>{normalSection==='Perfis'?'Seus perfis':normalSection}</h1><p>{normalSection==='Perfis'?'Navegue, organize e retome suas sessões.':'Seu espaço pessoal de navegação.'}</p></div><span className="scope-chip"><span aria-hidden="true"/>Catálogo pessoal</span></div>
+      {normalSection!=='Perfis'&&<div className="workspace-heading"><div><h1>{normalSection}</h1></div></div>}
       <ProfileList runtime={runtime} section={normalSection} setSection={normal} active={mode==='normal'&&!updates}>{children}</ProfileList>
     </div>
     {visitedAdvanced&&<div className="mode-surface advanced-surface" hidden={mode!=='advanced'}><AdvancedWorkspace section={updates?'atualizacoes':advancedSection} onNavigate={advance}/></div>}
