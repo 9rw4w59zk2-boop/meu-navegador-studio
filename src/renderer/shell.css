@@ -375,3 +375,32 @@
   .profile-editor .editor-layout{padding:8px}
   .profile-editor .editor-panel{padding-inline:6px}
 }
+
+
+/* INCogniton-like compact content columns: fixed information widths, flexible action gutter. */
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table{
+  width:100%!important;min-width:1160px!important;table-layout:fixed!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(1),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(1){width:38px!important;min-width:38px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(2),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody th:nth-child(2){width:225px!important;min-width:225px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(3),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(3){width:225px!important;min-width:225px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(4),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(4){width:112px!important;min-width:112px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(5),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(5){width:112px!important;min-width:112px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(6),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(6){width:95px!important;min-width:95px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(7),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(7){width:76px!important;min-width:76px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(8),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(8){width:120px!important;min-width:120px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry thead th:nth-child(9),
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(9){width:auto!important;min-width:150px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody th:nth-child(2){text-align:left!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(3) .profile-proxy-display{max-width:220px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(9) .row-actions{justify-content:flex-end!important;padding-right:6px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr{height:50px!important;max-height:50px!important}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody :is(th,td){font-size:13px!important}
