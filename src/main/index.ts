@@ -385,6 +385,7 @@ async function start() {
     resetMedia:(parent:BrowserWindow,id:unknown)=>profiles.resetMedia(id,parent),
     getIdentity: (_parent: BrowserWindow, id: unknown) => store.identity(id).requested,
     setIdentity: (_parent: BrowserWindow, id: unknown, settings: unknown) => profiles.setIdentity(id, settings),
+    replaceCatalog:(_parent:BrowserWindow,id:unknown,choice:unknown)=>profiles.replaceCatalog(id,choice as import('../shared/fingerprint-pool').CatalogChoice),
     inspect: (parent: BrowserWindow, id: unknown) => profiles.inspect(id, parent),
     revealProxyCredentials: (_parent: BrowserWindow,id:unknown)=>profiles.revealProxyCredentials(id),
     setProxy: (parent: BrowserWindow, id: unknown, endpoint: unknown, choice: unknown) =>
