@@ -471,12 +471,39 @@ export class ExternalEngine {
       throw Error('Localização por IP na abertura normal exige o motor com suporte regional.');
     return '--studio-ip-position='+(fix?[fix.latitude,fix.longitude,fix.accuracy].join(','):'unavailable');
   }
-  private async regionFromRoute(id:string,identity:Extract<IdentitySettings,{mode:'manual'}>) {
-    const policy=identity.ipRegion!;
+  /** Resolve the effective browser region BEFORE spawning Chromium.
+   * A proxied profile uses the proxy's exit IP, never the host country or a
+   * stale timezone/language imported from an unrelated fingerprint.
+   * Stored manual fingerprint fields and cookies are not rewritten. */
+  private async effectiveRegion(id:string,requested:IdentitySettings){
     const proxy=this.store.readProxy(id);
-    return normalRegion({...policy,zone:!identity.referenceTimeZone && (policy.zone || !!policy.proxyLocale)},
-      identity.languages[0],proxy?endpointOf(proxy.endpoint):undefined,
-      proxy?.secret?await unseal(proxy.secret):undefined,identity.dns);
+    const manual=requested.mode==='manual'?requested:undefined;
+    if(proxy){
+      const policy={
+        endpoint:'https://ipwho.is/',zone:true,
+        location:!!manual?.ipRegion?.location,proxyLocale:true as const,requireProxy:true as const
+      };
+      const result=await normalRegion(policy,undefined,endpointOf(proxy.endpoint),
+        proxy.secret?await unseal(proxy.secret):undefined,manual?.dns);
+      if(!result.zone || !result.locale || !result.country)
+        throw Error('Identidade regional: o proxy não confirmou idioma, país e fuso. A abertura foi cancelada.');
+      const base:Extract<IdentitySettings,{mode:'manual'}>=manual??{
+        version:1,mode:'manual',languages:[],webRTC:'inherit',referenceTimeZone:null
+      };
+      const effective:IdentitySettings={...base,
+        languages:[result.locale],referenceTimeZone:result.zone,
+        ipRegion:{...policy,zone:false}
+      };
+      return {effective,region:result,observer:policy.endpoint};
+    }
+    if(manual?.ipRegion){
+      const policy=manual.ipRegion;
+      const region=await normalRegion({...policy,zone:!manual.referenceTimeZone && (policy.zone || !!policy.proxyLocale)},
+        manual.languages[0],undefined,undefined,manual.dns);
+      return {effective:{...manual,languages:manual.languages.length?manual.languages:(region.locale?[region.locale]:[]),
+        referenceTimeZone:manual.referenceTimeZone??region.zone??null} as IdentitySettings,region,observer:policy.endpoint};
+    }
+    return {effective:requested,region:undefined,observer:undefined};
   }
 
   private async startNormal(profile:Profile,entry:Running,routeAlreadySelected:boolean){
@@ -518,16 +545,12 @@ export class ExternalEngine {
         identity.mode==='manual' && identity.restrictions?.includes('webgpu')?'Block':identity.mode==='manual' && identity.graphics?'Reduzido':'Real',()=>entry.regionPosition,diagnostics);
       entry.bridge=await this.bridge(id);
       const route=this.route(id,entry.localInspector.authority,entry.bridge);
-      const requested=identity.mode==='manual'?identity:undefined;
-      const regionPolicy=requested?.ipRegion;
-      let effective=identity;
-      if(requested && regionPolicy){
-        const geo=await this.regionFromRoute(id,requested);
-        if(regionPolicy.location)route.push(this.nativePosition(geo.position));
-        entry.regionCountry=geo.country;
-        entry.regionPosition=geo.estimate;
-        effective={...requested,languages:requested.languages.length?requested.languages:(geo.locale?[geo.locale]:[]),
-          referenceTimeZone:requested.referenceTimeZone??geo.zone??null};
+      const {effective,region}=await this.effectiveRegion(id,identity);
+      const regionPolicy=effective.mode==='manual'?effective.ipRegion:undefined;
+      if(region){
+        if(regionPolicy?.location)route.push(this.nativePosition(region.position));
+        entry.regionCountry=region.country;
+        entry.regionPosition=region.estimate;
       }
       validateRegionalLocale(effective);
       const launchFolder=await nativeProfilePath(this.executable,folder);
@@ -748,16 +771,12 @@ export class ExternalEngine {
       await applyScriptFonts(folder,entry.requested.mode==='manual' && !!entry.requested.scriptFonts);
       await mkdir(folder, { recursive: true });
       const route = this.route(id, assets.authority,entry.bridge);
-      const region=meta.requested.mode==='manual' && meta.requested.ipRegion ?
-        await this.regionFromRoute(id,meta.requested) : undefined;
-      const effective=region && meta.requested.mode==='manual' ? {...meta.requested,
-        languages:meta.requested.languages.length || !region.locale ? meta.requested.languages : [region.locale],
-        referenceTimeZone:meta.requested.referenceTimeZone??region.zone??null} : meta.requested;
+      const {effective,region,observer}=await this.effectiveRegion(id,meta.requested);
       if(region){entry.regionCountry=region.country;entry.regionPosition=region.estimate;}
       if(effective.mode==='manual' && effective.languages.length)
         await this.initializeNativeLanguages(folder, route, effective);
-      if(region && meta.requested.mode==='manual' && meta.requested.ipRegion) meta.ipRegion={
-        observer:new URL(meta.requested.ipRegion.endpoint).origin,zone:region.zone??null,position:!!region.position,at:new Date().toISOString(),
+      if(region && observer) meta.ipRegion={
+        observer:new URL(observer).origin,zone:region.zone??null,position:!!region.position,at:new Date().toISOString(),
         ...(region.locale && effective.mode==='manual'?{language:effective.languages[0]}:{})};
       await unlink(join(folder,'privacy160-normal-tabs')).catch((err:NodeJS.ErrnoException)=>{if(err.code!=='ENOENT')throw err;});
       const useNativePosition=process.platform==='win32' && effective.mode==='manual' && !!effective.ipRegion?.location;
