@@ -270,7 +270,7 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
         {profile.open&&<small>Feche o perfil e o Inspector antes de mudar o fingerprint.</small>}
       </div>}
         </Card>}
-        <IdentityEditor applyMedia={value=>mediaDraft.current?.apply(value)} catalogLimits={!profile&&external&&engine==='privacy160'&&catalog?.mode==='manual'?manualFields?.limits:undefined} draft={profile?undefined:engine==='privacy160'?identityDraft:electronIdentityDraft}
+        <IdentityEditor key={profile?profile.id+':'+(chosenFingerprint??'nenhum'):engine} applyMedia={value=>mediaDraft.current?.apply(value)} catalogLimits={!profile&&external&&engine==='privacy160'&&catalog?.mode==='manual'?manualFields?.limits:undefined} draft={profile?undefined:engine==='privacy160'?identityDraft:electronIdentityDraft}
           proxied={profile?!!profile.proxy:draftRoute} tab={engine===view.engine?tab:'Geral'} installedVersion={engine==='privacy160'?runtime?.privacy160:runtime?.chromium}
           generatorLimits={runtime?.generatorLimits} profile={engine===view.engine?view:{...view,engine}} done={saved=>finish('identity',saved)} workingChanged={setSaving}/></div>)}
       {(external||!profile) && <div hidden={!external || tab!=='Privacidade e Rede'} data-draft="media"><More label="Câmera e microfone">
