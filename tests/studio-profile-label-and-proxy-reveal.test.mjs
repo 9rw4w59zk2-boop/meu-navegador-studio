@@ -34,7 +34,7 @@ test('Modo Normal restaura a sessão do Chromium antes de navegar para about:bla
 });
 test('identificador é preparado e fixado somente nas preferências locais do perfil',()=>{
  const ext=readFileSync('src/main/client-rects-extension.ts','utf8');
- assert.match(ext,/pinStudioBadge\(folder,path\)/);
+ assert.match(ext,/pinStudioBadge\(folder,path,profileName\)/);
  assert.match(ext,/pinned_extensions/);
  assert.doesNotMatch(ext,/reg\.exe|HKEY_CURRENT_USER|HKEY_LOCAL_MACHINE/);
 });
