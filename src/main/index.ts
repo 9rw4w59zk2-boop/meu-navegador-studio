@@ -162,7 +162,7 @@ async function start() {
     for(const id of reserved)if(!allowed.has(id))
       throw Error('O fingerprint '+id+' não está disponível no catálogo verificado do Chromium 160.');
     const autoChoices=choices.filter(id=>!reserved.has(id));
-    let next=0,created=0,updated=0,skipped=parsed.rows.length-rows.length;
+    let next=0,created=0,updated=0,skipped=parsed.rows.length-rows.length,fingerprintsAssigned=0;
     const failures:string[]=[];
     for(const row of rows){
       let ticket:string|null=null;
@@ -195,7 +195,7 @@ async function start() {
             const saved=await profiles.setProxy(prior.id,endpoint,auth,parent);
             if(!saved)throw Error('A configuração de proxy foi cancelada.');
           }
-          if(selectedId)await profiles.assignImportedCatalog(prior.id,selectedId);
+          if(selectedId){await profiles.assignImportedCatalog(prior.id,selectedId);fingerprintsAssigned++;}
           if(applyReferencePrivacy){
             const current=store.identity(prior.id).requested;
             profiles.setIdentity(prior.id,csvReferencePrivacy(current));
@@ -211,6 +211,7 @@ async function start() {
           if(applyReferencePrivacy && selectedId)
             profiles.setIdentity(id,csvReferencePrivacy(store.identity(id).requested));
           created++;
+          if(selectedId)fingerprintsAssigned++;
         }
       }catch(error){
         // Never include CSV proxy URLs or credentials in an error dialog.
@@ -219,7 +220,7 @@ async function start() {
       }finally{if(ticket)profiles.paste.discard(ticket);}
     }
     changed();
-    return {created,updated,skipped,unmapped:parsed.ignoredColumns,failed:failures.length,
+    return {created,updated,skipped,fingerprintsAssigned,unmapped:parsed.ignoredColumns,failed:failures.length,
       errors:failures.slice(0,20)};
   });
 
