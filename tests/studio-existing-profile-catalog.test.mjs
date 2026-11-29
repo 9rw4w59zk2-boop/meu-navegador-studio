@@ -9,7 +9,8 @@ const shared=readFileSync('src/shared/profiles.ts','utf8');
 const main=readFileSync('src/main/index.ts','utf8');
 
 test('existing profile editor exposes fingerprint catalog and saves new ID',()=>{
- assert.match(ui,/\{external&&<FingerprintCatalog/);
+ assert.match(ui,/\{profile&&external&&tab==='Hardware e Fingerprint'/);
+ assert.match(ui,/<FingerprintCatalog engine="primary" choice=\{catalog\}/);
  assert.match(ui,/window\.desktop\.profiles\.replaceCatalog\(profile\.id,catalog!\)/);
  assert.match(ui,/chosenFingerprint\?\?'Nenhum'/);
  assert.match(ui,/profile\.open/);
