@@ -308,6 +308,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [selectedIds,setSelectedIds]=useState<Set<string>>(new Set());
   const [deleteTargets,setDeleteTargets]=useState<string[]|null>(null);
   const [deleting,setDeleting]=useState(false);
+  const [assigningMissing,setAssigningMissing]=useState(false);
   const [shownProxies,setShownProxies]=useState<Record<string,{username:string;password:string}>>({});
   const [revealingProxy,setRevealingProxy]=useState<string|null>(null);
   const api=window.desktop.profiles;
@@ -433,6 +434,17 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
       <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar página</label>
       <button type="button" className="secondary" disabled={!result.length} onClick={selectFiltered}>Selecionar todos os filtrados ({result.length})</button>
       <span className="profile-bulk-count">{selectedProfiles.length} selecionado(s)</span>
+      <button type="button" className="secondary" disabled={assigningMissing||!selectedProfiles.some(p=>p.engine==='privacy160'&&!p.open&&!p.catalogReference)}
+        title="Somente perfis fechados sem fingerprint atribuído; outros são preservados."
+        onClick={async()=>{
+          setAssigningMissing(true);setError('');setNotice('');
+          try{
+            const targets=selectedProfiles.filter(p=>p.engine==='privacy160'&&!p.catalogReference);
+            const result=await api.assignMissingCatalog(targets.map(p=>p.id));
+            setNotice(result.assigned+' perfil(is) receberam fingerprints distintos do catálogo.');
+            if(result.failed.length)setError('Não foi possível atualizar: '+result.failed.slice(0,5).join(', '));
+          }catch(err){setError(message(err));}finally{setAssigningMissing(false);}
+        }}>{assigningMissing?'Atribuindo…':'Atribuir fingerprints pendentes'}</button>
       <button type="button" className="secondary" disabled={!selectedProfiles.length} onClick={()=>setSelectedIds(new Set())}>Limpar seleção</button>
       <button type="button" className="profile-bulk-danger" disabled={!selectedProfiles.length||deleting} onClick={()=>setDeleteTargets(selectedProfiles.map(p=>p.id))}>Excluir selecionados</button>
     </div>
