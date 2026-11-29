@@ -211,7 +211,20 @@ export class ProfileManager {
     if(profile.engine!=='privacy160')throw Error('Perfil precisa utilizar Chromium 160.');
     if(this.external.active(profile.id)||this.windows.has(profile.id)||this.inspectors.has(profile.id))
       throw Error('Feche o perfil e o Inspector antes de alterar seu fingerprint.');
-    const [receipt]=await (await import('./catalog-session')).reserveReferences('primary',choice,1,this.store.workspace);
+    if(!choice||!['auto','manual'].includes(choice.mode))
+      throw Error('Selecione um fingerprint válido.');
+    const catalog=await import('./catalog-session');
+    let selected=choice;
+    if(choice.mode==='auto'){
+      const pool=await catalog.checkCatalog('primary',this.store.workspace);
+      const used=new Set(this.store.list().map(p=>p.catalogReference).filter(Boolean));
+      const compatible=pool.eligible.filter(row=>!used.has(row.id)&&
+        (!pool.supportsIndividualHardware||!!(row.manual.limits&&row.hardware)));
+      if(!compatible.length)throw Error('Não há fingerprint automática compatível e ainda não usada neste catálogo.');
+      const item=compatible[Math.floor(Math.random()*compatible.length)];
+      selected={mode:'manual',id:item.id};
+    }
+    const [receipt]=await catalog.reserveReferences('primary',selected,1,this.store.workspace);
     if(!receipt)throw Error('Fingerprint indisponível no catálogo ativo.');
     const original=this.store.identity(profile.id).requested;
     const manual=original.mode==='manual'?original:undefined;
