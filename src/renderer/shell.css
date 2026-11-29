@@ -52,3 +52,26 @@
 @media(max-width:840px) { .workspace { --rail:202px; } .workspace>main { padding-inline:18px; } .studio-sidebar .wordmark img { width:32px; height:32px; } .studio-sidebar .wordmark strong { font-size:12.5px; } .scope-chip { display:none; } .workspace-heading h1 { font-size:25px; } }
 @media(max-width:660px) { .workspace { --rail:0px; } .workspace>main { margin:0; padding:0 12px 20px; } .app-strip { position:relative; } .studio-sidebar { position:relative; top:auto;width:auto;max-height:390px; margin:0 -12px 22px;padding:14px; } .studio-sidebar .wordmark { display:none; } .mode-switch { margin:0 0 10px; } .studio-sidebar .studio-navigation { flex-direction:column; margin:0; } .studio-sidebar .side-foot { display:none; } .sidebar-utilities { display:flex; gap:8px; } .workspace-heading { margin-bottom:20px; } }
 @media(prefers-reduced-motion:reduce) { .workspace .mode-switch button,.workspace .studio-sidebar .side-link { transition:none; } }
+
+
+/* Studio Normal - gerenciamento de grupos e acoes em lote (sem alterar o Avancado). */
+.normal-surface .normal-group-workspace{padding:18px 0}
+.normal-surface .normal-group-create{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#1b1629;border:1px solid #493953;border-radius:12px;padding:16px}
+.normal-surface .normal-group-create label{color:#e7d7f2;font-weight:650}
+.normal-surface .normal-group-create input{flex:1;min-width:220px;min-height:41px;background:#110d1d;color:#f5efff;border:1px solid #5c466f;border-radius:9px;padding:8px 12px}
+.normal-surface .normal-group-help{color:#c9bdd4;line-height:1.5;font-size:13px}
+.normal-surface .normal-group-tile{background:#20192d;border:1px solid #4a375d;border-radius:12px;overflow:hidden}
+.normal-surface .normal-group-tile>button:first-child{width:100%;border:0;background:transparent;color:#efddfa;min-height:100px}
+.normal-surface .normal-group-tile>button:first-child:hover{background:#3d2751}
+.normal-surface .normal-group-rename{margin:0 12px 12px;min-height:30px}
+.normal-surface .normal-group-cell{border:1px solid #4b375e;border-radius:8px;background:#292034;color:#f2e1fc;min-height:30px;padding:4px 9px;text-align:left}
+.normal-surface .normal-group-cell:hover:not(:disabled){background:#55346d}
+.normal-surface .profile-bulk-toolbar{flex-wrap:wrap;gap:9px}
+.normal-surface .profile-bulk-toolbar button{min-height:34px}
+.normal-group-dialog{width:min(460px,calc(100vw - 28px));margin:auto;background:#1a1527;color:#f5ecff;border:1px solid #7e58a0;border-radius:14px;box-shadow:0 26px 75px #08050ddb;padding:24px}
+.normal-group-dialog h2{margin:0 0 8px;font-size:21px}
+.normal-group-dialog p{color:#d2c5dc;font-size:13px}
+.normal-group-dialog label{display:grid;gap:6px;margin:15px 0;color:#e0d0eb;font-weight:550}
+.normal-group-dialog input,.normal-group-dialog select{width:100%;background:#100c1b;color:#fff;border:1px solid #625078;border-radius:8px;min-height:40px;padding:8px}
+.normal-group-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:19px}
+.normal-group-dialog-actions button{min-height:37px;border-radius:8px}
