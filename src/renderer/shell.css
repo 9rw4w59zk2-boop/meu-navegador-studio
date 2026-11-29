@@ -75,3 +75,123 @@
 .normal-group-dialog input,.normal-group-dialog select{width:100%;background:#100c1b;color:#fff;border:1px solid #625078;border-radius:8px;min-height:40px;padding:8px}
 .normal-group-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:19px}
 .normal-group-dialog-actions button{min-height:37px;border-radius:8px}
+
+
+/* ================================================================
+   STUDIO NORMAL / EDITOR 1.0 — Incogniton-inspired dense layout.
+   UI only. The Advanced workspace and Chromium engines are untouched.
+   ================================================================ */
+.workspace { --rail:222px; }
+.workspace > main { padding:calc(var(--strip) + 13px) 20px 24px; }
+.studio-sidebar {background:#111219;border-right:1px solid #282b37;padding:17px 12px 12px}
+.studio-sidebar .wordmark {padding:0 6px 14px;border-bottom:1px solid #242733}
+.studio-sidebar .wordmark img {width:28px;height:28px}
+.studio-sidebar .wordmark strong {font-size:13px}
+.studio-sidebar .wordmark small {font-size:10px}
+.studio-sidebar .studio-navigation {margin:0;gap:2px}
+.studio-sidebar .studio-navigation .side-link{font-size:12px;min-height:34px;border-radius:5px;padding:6px 9px}
+.studio-sidebar .studio-navigation .side-link.selected {background:#282a3e;border:0;box-shadow:none}
+.studio-sidebar .studio-navigation .side-link .normal-nav-count {margin-left:auto;font-size:11px;color:#aaa1ba}
+.studio-sidebar .mode-switch {margin:12px 0 14px;background:#15131f}
+.studio-sidebar .normal-group-tree {margin:1px 0 8px 12px;padding:0 0 0 12px;border-left:2px solid #393146;display:flex;flex-direction:column;gap:1px}
+.studio-sidebar .normal-group-tree button{background:transparent;color:#a9a9b7;border:0;border-radius:3px;padding:5px 7px;text-align:left;min-height:27px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.studio-sidebar .normal-group-tree button:hover {color:#f5e4ff;background:#222131}
+.studio-sidebar .normal-group-tree button.active{color:#faf2ff;border-left:2px solid #ba19cb;margin-left:-14px;padding-left:19px}
+.studio-sidebar .normal-group-tree .normal-tree-create{font-size:11px;color:#a38eb4;margin-top:5px}
+.studio-sidebar .normal-nav-divider {border-top:1px solid #302d38;margin:6px 0 10px}
+.studio-sidebar .side-foot {padding-top:10px;border-top:1px solid #302d38}
+.normal-surface {min-width:0;}
+.normal-surface .catalog-accessible-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
+.normal-surface .catalog-head{min-height:43px;border-bottom:1px solid #272936;display:flex;align-items:center;gap:12px;padding:0 0 8px;margin:0}
+.normal-surface .group-tabs {border:0;gap:17px;align-self:stretch;flex:1;overflow-x:auto}
+.normal-surface .group-tabs button {color:#9fa0ad;padding:7px 5px 9px;min-height:34px;min-width:0;border:0;border-bottom:2px solid transparent;background:transparent;font-size:12px;border-radius:0}
+.normal-surface .group-tabs button[aria-pressed=true] {color:#fff;background:transparent;border-bottom:2px solid #be20d0;box-shadow:none}
+.normal-surface .normal-active-group {display:flex;align-items:center;color:#d6b4f3;font-size:12px;white-space:nowrap}
+.normal-surface .profile-import-actions {display:flex;align-items:center;gap:9px}
+.normal-surface .profile-import-actions .primary-action{min-height:33px;font-size:11.5px;border-radius:5px;background:#84108e;border-color:#a727b2;box-shadow:none;padding:5px 12px}
+.normal-surface .profile-import-actions .secondary{min-height:32px;font-size:11px;border-radius:5px}
+.normal-surface .filters {display:flex;gap:8px;align-items:center;padding:14px 0 11px;margin:0}
+.normal-surface .search-box {flex:0 1 285px;min-width:175px;max-width:285px;margin:0 auto 0 0}
+.normal-surface .search-box input{height:34px;min-height:34px;border:1px solid #343542;background:#11121b;padding:6px 10px 6px 35px;border-radius:18px;font-size:12px}
+.normal-surface .search-box i{top:10px}
+.normal-surface .normal-view-switch {margin-left:auto;display:flex;gap:4px}
+.normal-surface .normal-view-switch button {font-size:11px;padding:5px 9px;min-height:30px;border:1px solid #303442;background:transparent;border-radius:5px;color:#c3c3cb}
+.normal-surface .normal-view-switch button[aria-pressed=true]{background:#292936;border-color:#626072;color:#fff}
+.normal-surface .filter-menu>summary{min-height:32px;padding:6px 10px;border:1px solid #323340;border-radius:5px;background:transparent;font-size:11.5px}
+.normal-surface .filter-popover{z-index:12}
+.normal-surface .normal-bulk-details{margin:3px 0 5px;border-bottom:1px solid #282936}
+.normal-surface .normal-bulk-details > summary {cursor:pointer;color:#aaa6b4;font-size:11px;list-style:disclosure-closed;padding:6px 4px}
+.normal-surface .normal-bulk-details[open]>summary {color:#e1d7eb}
+.normal-surface .normal-bulk-details > summary strong {font-weight:500;color:#bd9dd7;padding-left:8px}
+.normal-surface .profile-bulk-toolbar {display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:8px 5px 11px;margin:0;background:transparent;border:0}
+.normal-surface .profile-bulk-toolbar button {min-height:28px;font-size:11px;border-radius:5px;padding:4px 9px}
+.normal-surface .profile-bulk-count {font-size:11px}
+.normal-surface .registry{border:0;background:transparent;border-radius:0;overflow:auto;box-shadow:none}
+.normal-surface .registry table {width:100%;min-width:870px;table-layout:auto;border-collapse:collapse;font-size:11.5px}
+.normal-surface .registry thead th {position:sticky;top:0;z-index:2;font-size:10.5px;font-weight:500;white-space:nowrap;background:#11121a;color:#8f909e;border-bottom:1px solid #282934;box-shadow:none;padding:8px 9px}
+.normal-surface .registry thead th:first-child {font-size:0;width:32px;min-width:32px;padding:0 8px}
+.normal-surface .registry tbody tr {border-bottom:1px solid #262832;background:#0e0f16;box-shadow:none}
+.normal-surface .registry tbody tr:hover{background:#1c1b29}
+.normal-surface .registry tbody tr.profile-row-open{background:#1c1b2a;box-shadow:inset 2px 0 #a22ab8}
+.normal-surface .registry tbody th,.normal-surface .registry tbody td {padding:6px 9px;border-bottom:1px solid #262832;color:#d1cfdb;vertical-align:middle;overflow-wrap:normal}
+.normal-surface .profile-name {min-width:140px;gap:6px}
+.normal-surface .profile-name i {width:22px;height:22px;border-radius:6px;font-size:10px}
+.normal-surface .profile-name strong {font-size:11px;font-weight:500;line-height:1.2}
+.normal-surface .identity-link {font-size:10px;color:#9695a5}
+.normal-surface .profile-catalog-reference {font-size:9px;max-width:150px}
+.normal-surface .profile-proxy-display {max-width:210px;gap:1px}
+.normal-surface .profile-proxy-status-line {min-height:14px}
+.normal-surface .profile-proxy-health {min-height:15px;padding:0 5px;font-size:9px;border:0;background:transparent}
+.normal-surface .profile-proxy-cell {min-width:120px;max-width:200px}
+.normal-surface .profile-proxy-endpoint {font-size:10px;color:#b8b6c5}
+.normal-surface .profile-proxy-type {display:none}
+.normal-surface .profile-proxy-reveal{font-size:9px}
+.normal-surface .normal-group-cell {background:transparent;border:0;font-size:11px;min-height:25px;color:#c7c3d2;padding:2px 4px}
+.normal-surface .normal-group-cell:hover{background:#2c2936}
+.normal-surface .registry .tags span{border-radius:4px;border:1px solid #783583;background:transparent;color:#c994d7;padding:2px 6px;font-size:10px}
+.normal-surface .badge {background:transparent;border:0;padding:2px 3px;font-size:10px}
+.normal-surface .badge::before{width:5px;height:5px}
+.normal-surface .badge.open {color:#75dca1;background:transparent}
+.normal-surface .badge.closed {color:#a5a6b4;background:transparent}
+.normal-surface .profile-browser-version {border:0;background:transparent;padding:0;color:#aaabb7;font-size:10px}
+.normal-surface .row-actions {display:flex;flex-wrap:nowrap;justify-content:flex-end;min-width:115px;gap:7px}
+.normal-surface .row-actions > button:first-child {min-width:51px;min-height:27px;padding:3px 10px;border:1px solid #9b29af;border-radius:4px;background:transparent;color:#c94adb;font-size:10.5px}
+.normal-surface .row-actions > button:first-child:hover {background:#732481}
+.normal-surface .normal-row-menu{position:relative;display:block}
+.normal-surface .normal-row-menu>summary {display:grid;place-items:center;width:25px;height:27px;cursor:pointer;list-style:none;color:#c6becf;font-size:21px;font-weight:700;border-radius:4px}
+.normal-surface .normal-row-menu>summary::-webkit-details-marker{display:none}
+.normal-surface .normal-row-menu>summary:hover{background:#292433}
+.normal-surface .normal-row-popover{position:absolute;right:0;top:100%;z-index:10;width:154px;background:#232231;border:1px solid #474053;border-radius:7px;box-shadow:0 12px 28px #000a;padding:5px;display:flex;flex-direction:column;gap:2px}
+.normal-surface .normal-row-popover button{background:transparent;border:0;border-radius:4px;color:#e5deed;text-align:left;font-size:11px;min-height:30px;padding:5px 9px}
+.normal-surface .normal-row-popover button:hover{background:#473052}
+.normal-surface .normal-row-popover button.danger{color:#f9b0bb}
+.normal-surface .catalog-count {font-size:10px;color:#8e90a0;text-align:left;margin:9px 0}
+.normal-surface .normal-group-workspace .tile-list{grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.normal-surface .normal-group-tile{background:#171720;border-color:#33313f;border-radius:6px}
+.normal-surface .normal-group-create{background:#161620;border-color:#363341}
+
+/* Normal profile editor: direct seven-tab configuration, no decorative left rail. */
+.profile-editor{background:#121319;border-color:#30333f;border-radius:9px;box-shadow:0 30px 80px #000a}
+.profile-editor .editor-head{background:#121319;border:0;padding:17px 20px}
+.profile-editor .editor-head h2 {font-size:17px;font-weight:500}
+.profile-editor .profile-avatar{border-radius:50%;background:#8d138f;border-color:#a72eb0}
+.profile-editor .editor-nav{background:#292d2f;border:0;margin:0 18px;padding:4px;gap:3px;border-radius:7px}
+.profile-editor .editor-nav button{border:0;border-radius:5px;min-height:35px;padding:6px 10px;color:#a9abb1;font-size:11px}
+.profile-editor .editor-nav button[aria-selected=true]{border:0;background:#383c40;color:#f1f0f2;font-weight:500}
+.profile-editor .step-dot,.profile-editor .step-intro{display:none!important}
+.profile-editor .editor-layout{display:flex;flex-direction:column;min-height:0;padding:12px 18px 0}
+.profile-editor .editor-panel{padding:12px 10px 18px;overflow:auto;flex:1}
+.profile-editor .panel-top{border:0;padding:0 0 8px}
+.profile-editor .panel-top h3{font-size:17px}
+.profile-editor .setting-card{background:transparent;border:0;border-bottom:1px solid #34363d;border-radius:0;padding:13px 0;margin:0}
+.profile-editor .setting-card h3{font-size:12px;color:#e2dfe8}
+.profile-editor .editor-panel label{font-size:12px;color:#d6d5dd}
+.profile-editor :is(input:not([type=checkbox]):not([type=radio]),select,textarea){border:1px solid #3a3d47;border-radius:6px;background:#121319;color:#f0edf3;font-size:12px;min-height:38px}
+.profile-editor .choice-row{display:grid;grid-template-columns:minmax(165px,25%) minmax(0,1fr);gap:13px;padding:9px 0;border-color:#30323b}
+.profile-editor fieldset.choice-row>legend {color:#d5d6de;font-size:12px}
+.profile-editor .segment input:checked+span::before {background:#9f17aa;border-color:#b933c8}
+.profile-editor footer.create-actions{background:#121319;padding:13px 16px;border-top:1px solid #292a35;box-shadow:none}
+.profile-editor footer.create-actions .step-next,.profile-editor footer.create-actions[data-last=true] .create-open {background:#8c0a96;border-color:#a729b0;border-radius:5px}
+.profile-editor footer.create-actions .create-only {color:#ded9e5}
+@media(max-width:900px){.workspace{--rail:188px}.workspace>main{padding-inline:12px}.profile-editor .editor-nav{overflow-x:auto}.profile-editor .choice-row{grid-template-columns:1fr}}
+@media(max-width:660px){.workspace{--rail:0px}.studio-sidebar .normal-group-tree{max-height:160px;overflow:auto}.normal-surface .filters{flex-wrap:wrap}.normal-surface .search-box{flex:1;max-width:none}.profile-editor{width:98vw;max-height:97vh}.profile-editor .editor-layout{padding:8px}.profile-editor .editor-panel{padding-inline:6px}}
