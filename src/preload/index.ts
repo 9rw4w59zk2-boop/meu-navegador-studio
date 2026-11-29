@@ -23,6 +23,7 @@ function profileAPI(prefix:'profiles'|'advanced-profiles'):Desktop['profiles'] {
     resetMedia:id=>ipcRenderer.invoke(prefix+':resetMedia',id),
     getIdentity: id => ipcRenderer.invoke(prefix+':getIdentity', id),
     setIdentity: (id, settings) => ipcRenderer.invoke(prefix+':setIdentity', id, settings),
+    replaceCatalog:(id,choice)=>ipcRenderer.invoke(prefix+':replaceCatalog',id,choice),
     inspect: id => ipcRenderer.invoke(prefix+':inspect', id),
     revealProxyCredentials:id=>ipcRenderer.invoke(prefix+':revealProxyCredentials',id),
     setProxy: (id, endpoint, choice) => ipcRenderer.invoke(prefix+':setProxy', id, endpoint, choice),
