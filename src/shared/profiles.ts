@@ -58,6 +58,7 @@ export interface ProfilesAPI {
   resetMedia(id:string):Promise<boolean>;
   getIdentity(id: string): Promise<IdentitySettings>;
   setIdentity(id: string, settings: IdentitySettings): Promise<void>;
+  replaceCatalog(id:string,choice:import('./fingerprint-pool').CatalogChoice):Promise<string>;
   inspect(id: string): Promise<void>;
   revealProxyCredentials(id:string):Promise<{username:string;password:string}|null>;
   setProxy(id: string, proxy: ProxyEndpoint | null, credentials: ProxyAuth): Promise<boolean>;
