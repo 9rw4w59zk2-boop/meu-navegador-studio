@@ -81,25 +81,25 @@
    STUDIO NORMAL / EDITOR 1.0 — Incogniton-inspired dense layout.
    UI only. The Advanced workspace and Chromium engines are untouched.
    ================================================================ */
-.workspace { --rail:222px; }
-.workspace > main { padding:calc(var(--strip) + 13px) 20px 24px; }
-.studio-sidebar {background:#111219;border-right:1px solid #282b37;padding:17px 12px 12px}
-.studio-sidebar .wordmark {padding:0 6px 14px;border-bottom:1px solid #242733}
-.studio-sidebar .wordmark img {width:28px;height:28px}
-.studio-sidebar .wordmark strong {font-size:13px}
-.studio-sidebar .wordmark small {font-size:10px}
-.studio-sidebar .studio-navigation {margin:0;gap:2px}
-.studio-sidebar .studio-navigation .side-link{font-size:12px;min-height:34px;border-radius:5px;padding:6px 9px}
-.studio-sidebar .studio-navigation .side-link.selected {background:#282a3e;border:0;box-shadow:none}
-.studio-sidebar .studio-navigation .side-link .normal-nav-count {margin-left:auto;font-size:11px;color:#aaa1ba}
-.studio-sidebar .mode-switch {margin:12px 0 14px;background:#15131f}
-.studio-sidebar .normal-group-tree {margin:1px 0 8px 12px;padding:0 0 0 12px;border-left:2px solid #393146;display:flex;flex-direction:column;gap:1px}
-.studio-sidebar .normal-group-tree button{background:transparent;color:#a9a9b7;border:0;border-radius:3px;padding:5px 7px;text-align:left;min-height:27px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.studio-sidebar .normal-group-tree button:hover {color:#f5e4ff;background:#222131}
-.studio-sidebar .normal-group-tree button.active{color:#faf2ff;border-left:2px solid #ba19cb;margin-left:-14px;padding-left:19px}
-.studio-sidebar .normal-group-tree .normal-tree-create{font-size:11px;color:#a38eb4;margin-top:5px}
-.studio-sidebar .normal-nav-divider {border-top:1px solid #302d38;margin:6px 0 10px}
-.studio-sidebar .side-foot {padding-top:10px;border-top:1px solid #302d38}
+.workspace:has(.normal-surface:not([hidden])) { --rail:222px; }
+.workspace:has(.normal-surface:not([hidden])) > main { padding:calc(var(--strip) + 13px) 20px 24px; }
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar {background:#111219;border-right:1px solid #282b37;padding:17px 12px 12px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .wordmark {padding:0 6px 14px;border-bottom:1px solid #242733}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .wordmark img {width:28px;height:28px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .wordmark strong {font-size:13px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .wordmark small {font-size:10px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .studio-navigation {margin:0;gap:2px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .studio-navigation .side-link{font-size:12px;min-height:34px;border-radius:5px;padding:6px 9px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .studio-navigation .side-link.selected {background:#282a3e;border:0;box-shadow:none}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .studio-navigation .side-link .normal-nav-count {margin-left:auto;font-size:11px;color:#aaa1ba}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .mode-switch {margin:12px 0 14px;background:#15131f}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree {margin:1px 0 8px 12px;padding:0 0 0 12px;border-left:2px solid #393146;display:flex;flex-direction:column;gap:1px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree button{background:transparent;color:#a9a9b7;border:0;border-radius:3px;padding:5px 7px;text-align:left;min-height:27px;font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree button:hover {color:#f5e4ff;background:#222131}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree button.active{color:#faf2ff;border-left:2px solid #ba19cb;margin-left:-14px;padding-left:19px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree .normal-tree-create{font-size:11px;color:#a38eb4;margin-top:5px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-nav-divider {border-top:1px solid #302d38;margin:6px 0 10px}
+.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .side-foot {padding-top:10px;border-top:1px solid #302d38}
 .normal-surface {min-width:0;}
 .normal-surface .catalog-accessible-title{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}
 .normal-surface .catalog-head{min-height:43px;border-bottom:1px solid #272936;display:flex;align-items:center;gap:12px;padding:0 0 8px;margin:0}
@@ -193,5 +193,5 @@
 .profile-editor footer.create-actions{background:#121319;padding:13px 16px;border-top:1px solid #292a35;box-shadow:none}
 .profile-editor footer.create-actions .step-next,.profile-editor footer.create-actions[data-last=true] .create-open {background:#8c0a96;border-color:#a729b0;border-radius:5px}
 .profile-editor footer.create-actions .create-only {color:#ded9e5}
-@media(max-width:900px){.workspace{--rail:188px}.workspace>main{padding-inline:12px}.profile-editor .editor-nav{overflow-x:auto}.profile-editor .choice-row{grid-template-columns:1fr}}
-@media(max-width:660px){.workspace{--rail:0px}.studio-sidebar .normal-group-tree{max-height:160px;overflow:auto}.normal-surface .filters{flex-wrap:wrap}.normal-surface .search-box{flex:1;max-width:none}.profile-editor{width:98vw;max-height:97vh}.profile-editor .editor-layout{padding:8px}.profile-editor .editor-panel{padding-inline:6px}}
+@media(max-width:900px){.workspace:has(.normal-surface:not([hidden])){--rail:188px}.workspace:has(.normal-surface:not([hidden]))>main{padding-inline:12px}.profile-editor .editor-nav{overflow-x:auto}.profile-editor .choice-row{grid-template-columns:1fr}}
+@media(max-width:660px){.workspace:has(.normal-surface:not([hidden])){--rail:0px}.workspace:has(.normal-surface:not([hidden])) .studio-sidebar .normal-group-tree{max-height:160px;overflow:auto}.normal-surface .filters{flex-wrap:wrap}.normal-surface .search-box{flex:1;max-width:none}.profile-editor{width:98vw;max-height:97vh}.profile-editor .editor-layout{padding:8px}.profile-editor .editor-panel{padding-inline:6px}}
