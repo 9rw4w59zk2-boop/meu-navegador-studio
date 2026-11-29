@@ -112,3 +112,11 @@
 .workspace .profile-proxy-health.untested{color:#b5b1c0;border-color:#4b4354;background:#24202e}
 .workspace .profile-proxy-health:hover:not(:disabled){filter:brightness(1.2)}
 .workspace .profile-proxy-health:disabled{opacity:.55;cursor:wait}
+
+/* Fingerprint repair in the existing dark UI, without changing its layout. */
+.workspace .fingerprint-existing-edit{display:flex;flex-wrap:wrap;align-items:center;gap:9px 14px;margin:12px 0;padding:12px 14px;border:1px solid #5b4573;border-radius:10px;background:#251a35}
+.workspace .fingerprint-existing-edit small{flex-basis:100%;color:#c6b9d7;line-height:1.45}
+.workspace .fingerprint-existing-edit strong{color:#f1d3ff;user-select:text}
+.workspace .fingerprint-existing-edit button{background:#583078;border:1px solid #a161cf;color:#faf4ff;font-weight:650}
+.workspace .fingerprint-existing-edit button:disabled{opacity:.5;cursor:not-allowed}
+.workspace .profile-catalog-reference{display:block;max-width:185px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#bb9bdd;font-size:10px}
