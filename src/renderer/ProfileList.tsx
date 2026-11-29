@@ -312,6 +312,12 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [deleteTargets,setDeleteTargets]=useState<string[]|null>(null);
   const [deleting,setDeleting]=useState(false);
   const [assigningMissing,setAssigningMissing]=useState(false);
+  const [groupDestination,setGroupDestination]=useState('');
+  const [groupTargetIds,setGroupTargetIds]=useState<string[]|null>(null);
+  const [groupMoving,setGroupMoving]=useState(false);
+  const [groupDirectory,setGroupDirectory]=useState<string[]>(()=>{try{const value=JSON.parse(localStorage.getItem('studio-normal-groups-v1')??'[]');return Array.isArray(value)?value.filter((v):v is string=>typeof v==='string'&&v.length>0):[];}catch{return [];}});
+  const [newGroupName,setNewGroupName]=useState('');
+  const [batchWorking,setBatchWorking]=useState(false);
   const [shownProxies,setShownProxies]=useState<Record<string,{username:string;password:string}>>({});
   const [revealingProxy,setRevealingProxy]=useState<string|null>(null);
   const api=window.desktop.profiles;
@@ -343,10 +349,52 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   },[section,api,editor]);
   useEffect(()=>{if(loaded&&editor?.id&& !profiles.some(p=>p.id===editor.id)){setEditor(undefined);setNotice('O perfil selecionado não está mais disponível neste catálogo.');}},[loaded,editor,profiles]);
   const groups=new Map<string,number>();
+  for(const g of groupDirectory)groups.set(g,0);
   profiles.forEach(p=>groups.set(p.group,(groups.get(p.group) ?? 0)+1));
+  useEffect(()=>{try{localStorage.setItem('studio-normal-groups-v1',JSON.stringify(groupDirectory));}catch{}},[groupDirectory]);
   const activeGroup=group!==null && groups.has(group)?group:null;
   const result=filterProfiles(profiles,{group:activeGroup,search,status:stateFilter,engine:engineFilter,favoritesOnly},preferences);
   const selectedProfiles=profiles.filter(p=>selectedIds.has(p.id));
+  function openMoveDialog(ids:string[]){setGroupTargetIds(ids);setGroupDestination('');setError('');}
+  async function moveToGroup(ids:string[],destination:string){
+    if(groupMoving)return;
+    const target=destination.trim();
+    if(target.length>120){setError('O nome do grupo deve ter até 120 caracteres.');return;}
+    setGroupMoving(true);setError('');setNotice('');
+    let changed=0;const failures:string[]=[];
+    for(const id of ids){
+      const p=profiles.find(item=>item.id===id);
+      if(!p||p.group===target)continue;
+      try{await api.edit(p.id,{name:p.name,group:target,home:p.home,tags:p.tags});changed++;}
+      catch(err){failures.push(p.name+': '+message(err));}
+    }
+    if(target&&changed)setGroupDirectory(previous=>previous.includes(target)?previous:[...previous,target]);
+    if(changed)setNotice(changed+' perfil(is) movido(s) para '+(target||'Sem grupo')+'.');
+    if(failures.length)setError('Falha em: '+failures.slice(0,5).join(' | '));
+    setGroupMoving(false);
+    setGroupTargetIds(null);
+  }
+  async function batchSession(action:'open'|'close'){
+    if(batchWorking)return;
+    const targets=selectedProfiles.filter(p=>action==='open'?!p.open&&p.state==='closed'&&p.engine==='privacy160'&&!!runtime?.privacy160:p.open&&p.state==='open');
+    setBatchWorking(true);setError('');setNotice('');
+    let completed=0;const failed:string[]=[];
+    for(const p of targets){
+      setBusy(previous=>new Set(previous).add(p.id));
+      try{if(action==='open')await api.openNormal(p.id);else await api.close(p.id);completed++;}
+      catch(err){failed.push(p.name+': '+message(err));}
+      finally{setBusy(previous=>{const next=new Set(previous);next.delete(p.id);return next;});}
+    }
+    setBatchWorking(false);
+    setNotice(completed+' perfil(is) '+(action==='open'?'aberto(s)':'fechado(s)')+'.');
+    if(failed.length)setError('Não foi possível '+(action==='open'?'abrir':'fechar')+': '+failed.slice(0,5).join(' | '));
+  }
+  function createGroup(){
+    const name=newGroupName.trim();
+    if(!name||name.length>120){setError('Informe um nome entre 1 e 120 caracteres.');return;}
+    if([...groups.keys()].some(g=>g.toLocaleLowerCase('pt-BR')===name.toLocaleLowerCase('pt-BR'))){setError('Esse grupo já existe.');return;}
+    setGroupDirectory(previous=>[...previous,name]);setNewGroupName('');setNotice('Grupo '+name+' criado.');setError('');
+  }
   // All matching profiles remain mounted in one scrollable table. No fixed
   // 10/20/40-profile page limit or second pagination column.
   const pages=1,current=0;
@@ -419,7 +467,14 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     </header>
     {error && <p role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}
     {section==='Configurações' && <div className="utility-pane settings-container"><SettingsWorkspace overview={children} diagnostics={diagnosticPanel} technical={false}/></div>}
-    {section==='Grupos' && <div className="tile-list">{groupNames.map(g=><button key={g} onClick={()=>filter(g)}><TabIcon tab="Navegador"/><strong>{g || 'Sem grupo'}</strong><small>{groups.get(g)} perfis</small></button>)}{!groups.size && <p>Defina o grupo em Detalhes ao criar um perfil.</p>}</div>}
+    {section==='Grupos' && <div className="normal-group-workspace">
+      <div className="normal-group-create"><label htmlFor="create-normal-group">Criar novo grupo</label><input id="create-normal-group" maxLength={120} placeholder="Ex.: Clientes, Trabalho, Loja 01" value={newGroupName} onChange={e=>setNewGroupName(e.target.value)}/><button type="button" className="primary-action" onClick={createGroup}>+ Criar grupo</button></div>
+      <p className="normal-group-help">Abra um grupo para visualizar seus perfis. Você também pode selecionar perfis na lista e usar Mover para grupo. Grupos vazios criados aqui ficam disponíveis neste computador.</p>
+      <div className="tile-list">{groupNames.map(g=><div className="normal-group-tile" key={g}><button type="button" onClick={()=>filter(g)}><TabIcon tab="Navegador"/><strong>{g || 'Sem grupo'}</strong><small>{groups.get(g)} perfis · Ver perfis</small></button>
+      {g!==''&&<button type="button" className="secondary normal-group-rename" onClick={()=>{const next=window.prompt('Renomear grupo',g);if(next===null)return;const name=next.trim();if(!name||name.length>120){setError('Nome inválido.');return;}if(name!==g&&groups.has(name)){setError('Já existe um grupo com esse nome.');return;}void (async()=>{const ids=profiles.filter(p=>p.group===g).map(p=>p.id);await moveToGroup(ids,name);setGroupDirectory(previous=>[...new Set([...previous.filter(v=>v!==g),name])]);})();}}>Renomear</button>}
+      </div>)}</div>
+      {!groups.size&&<p>Crie um grupo para começar.</p>}
+    </div>}
     {section==='Biblioteca de proxies' && <div className="utility-pane"><h2>Endereços salvos</h2>{!library.length && <p>Guarde um endereço pela aba Proxy de um perfil.</p>}{library.map(p=><p key={p.scheme+p.host+p.port}>{p.scheme.toUpperCase()} · {p.host}:{p.port}</p>)}
     <h2>Configurar por perfil</h2><div className="tile-list">{profiles.map(p=><button key={p.id} onClick={()=>edit(p.id,'Proxy')}><TabIcon tab="Proxy"/><strong>{p.name}</strong><small>{p.proxy?.scheme.toUpperCase()??'Sem proxy'}</small></button>)}</div></div>}
     {section==='Extensões' && <div className="utility-pane"><ExtensionReviewPanel/><h2>Extensões por perfil Chromium 160</h2><p>Selecione um perfil para administrar suas extensões e cookies. Nenhum perfil será aberto por esta lista.</p><label>Buscar perfil<input type="search" placeholder="Nome ou grupo" value={extensionSearch} onChange={e=>setExtensionSearch(e.target.value)}/></label><div className="tile-list">{visibleExtensionProfiles.map(p=><button key={p.id} onClick={()=>edit(p.id,'Extensões e Cookies')}><TabIcon tab="Extensões e Cookies"/><strong>{p.name}</strong><small>{p.group||'Sem grupo'} · {p.open?'Aberto':'Gerenciar'}</small></button>)}</div>{!extensionProfiles.length && <p>Crie um perfil Chromium 160 para gerenciar suas extensões.</p>}{extensionProfiles.length>0&&!visibleExtensionProfiles.length&&<p>Nenhum perfil corresponde à busca.</p>}</div>}
@@ -437,6 +492,9 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
       <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar página</label>
       <button type="button" className="secondary" disabled={!result.length} onClick={selectFiltered}>Selecionar todos os filtrados ({result.length})</button>
       <span className="profile-bulk-count">{selectedProfiles.length} selecionado(s)</span>
+      <button type="button" className="secondary" disabled={batchWorking||!selectedProfiles.some(p=>!p.open&&p.state==='closed'&&p.engine==='privacy160'&&!!runtime?.privacy160)} onClick={()=>void batchSession('open')}>{batchWorking?'Processando…':'Abrir selecionados'}</button>
+      <button type="button" className="secondary" disabled={batchWorking||!selectedProfiles.some(p=>p.open&&p.state==='open')} onClick={()=>void batchSession('close')}>{batchWorking?'Processando…':'Fechar selecionados'}</button>
+      <button type="button" className="secondary" disabled={!selectedProfiles.length||groupMoving} onClick={()=>openMoveDialog(selectedProfiles.map(p=>p.id))}>Mover para grupo</button>
       <button type="button" className="secondary" disabled={assigningMissing||!selectedProfiles.some(p=>p.engine==='privacy160'&&!p.open&&!p.catalogReference)}
         title="Somente perfis fechados sem fingerprint atribuído; outros são preservados."
         onClick={async()=>{
@@ -474,7 +532,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
           {p.proxy?.authenticated&&<button type="button" className="profile-proxy-reveal" disabled={revealingProxy!==null} onClick={()=>void toggleProxySecrets(p.id)} aria-label={(shownProxies[p.id]?'Ocultar':'Mostrar')+' usuário e senha do proxy de '+p.name}>{shownProxies[p.id]?'Ocultar login':revealingProxy===p.id?'Lendo…':'Mostrar login'}</button>}
           {shownProxies[p.id]&&<div className="profile-proxy-secret" aria-label="Credenciais visíveis do proxy"><span>Usuário: {shownProxies[p.id].username}</span><span>Senha: {shownProxies[p.id].password}</span></div>}
         </div></td>
-        <td>{p.group||'Sem grupo'}</td><td className="tags">{p.tags?p.tags.split(', ').map(t=><span key={t}>{t}</span>):'—'}</td>
+        <td><button type="button" className="normal-group-cell" disabled={disabled} title="Mover este perfil para outro grupo" onClick={()=>openMoveDialog([p.id])}>{p.group||'Sem grupo'} <span aria-hidden="true">↗</span></button></td><td className="tags">{p.tags?p.tags.split(', ').map(t=><span key={t}>{t}</span>):'—'}</td>
         <td><span className={'badge '+p.state}>{{open:'Aberto',closed:'Pronto',starting:'Iniciando',closing:'Encerrando',error:'Erro'}[p.state]}{p.open && p.launchMode?(p.launchMode==='normal'?'':' · Diagnóstico'):''}</span></td>
         <td><span className="profile-browser-version" title={p.engine==='privacy160'?'Chromium '+(p.engineVersion??runtime?.privacy160??'160'):'Electron · arquivado'}>{p.engine==='privacy160'?'160':'Electron'}</span></td>
         <td><time dateTime={new Date(p.updated).toISOString()} title={new Date(p.updated).toLocaleString('pt-BR')}>{new Date(p.updated).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</time></td>
@@ -487,6 +545,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     {loaded && !!profiles.length && <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button>}{loaded && !profiles.length && <><button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}>+ Criar primeiro perfil</button><div className="empty-features"><span><TabIcon tab="Geral"/>Perfis separados</span><span><TabIcon tab="Proxy"/>Suporte a proxies</span><span><TabIcon tab="Privacidade e Rede"/>Controles de privacidade</span></div></>}</div>}</div></div>
     {loaded && profiles.length>0 && <p className="catalog-count">{result.length} de {profiles.length} {profiles.length===1?'perfil':'perfis'} · {countOpen} em execução · role para ver os demais perfis</p>}
     {pages>1 && <nav aria-label="Páginas"><button disabled={!current} onClick={()=>setPage(current-1)}>Anterior</button>{current+1} de {pages}<button disabled={current+1===pages} onClick={()=>setPage(current+1)}>Próxima</button></nav>}</>}
+    {groupTargetIds&&<div className="studio-delete-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!groupMoving)setGroupTargetIds(null);}}><section className="normal-group-dialog" role="dialog" aria-modal="true" aria-label="Mover perfis para grupo"><h2>Mover para grupo</h2><p>{groupTargetIds.length} perfil(is) selecionado(s). Não altera cookies, proxy ou fingerprint.</p><label>Grupo de destino<select value={groupDestination} onChange={e=>setGroupDestination(e.target.value)}><option value="">Sem grupo</option>{groupNames.filter(Boolean).map(g=><option key={g} value={g}>{g}</option>)}</select></label><label>Ou criar grupo pelo nome<input maxLength={120} value={groupDestination} onChange={e=>setGroupDestination(e.target.value)} placeholder="Nome do grupo (opcional)"/></label><div className="normal-group-dialog-actions"><button type="button" className="secondary" disabled={groupMoving} onClick={()=>setGroupTargetIds(null)}>Cancelar</button><button type="button" disabled={groupMoving} onClick={()=>void moveToGroup(groupTargetIds,groupDestination)}>{groupMoving?'Movendo…':'Mover perfis'}</button></div></section></div>}
     {deleteTargets && <div className="studio-delete-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!deleting)setDeleteTargets(null);}}><section className="studio-delete-dialog" role="alertdialog" aria-modal="true" aria-labelledby="studio-delete-title" aria-describedby="studio-delete-detail">
       <div className="studio-delete-symbol" aria-hidden="true">!</div>
       <h2 id="studio-delete-title">{deleteTargets.length===1?'Excluir este perfil?':'Excluir '+deleteTargets.length+' perfis?'}</h2>
