@@ -24,7 +24,7 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
   if(policy.proxyLocale){
     const country=data.country_code;
     if(typeof country!=='string' || !/^[A-Z]{2}$/.test(country))throw Error('País ausente.');
-    const defaults:Record<string,string>={US:'en-US',GB:'en-GB',AU:'en-AU',BR:'pt-BR',PT:'pt-PT',FR:'fr-FR',DE:'de-DE',JP:'ja-JP',IT:'it-IT',MX:'es-MX',ES:'es-ES',ME:'sr-ME',CL:'es-CL',AR:'es-AR'};
+    const defaults:Record<string,string>={US:'en-US',GB:'en-GB',AU:'en-AU',BR:'pt-BR',PT:'pt-PT',FR:'fr-FR',DE:'de-DE',JP:'ja-JP',IT:'it-IT',MX:'es-MX',ES:'es-ES',CO:'es-CO',PE:'es-PE',EC:'es-EC',VE:'es-VE',BO:'es-BO',PY:'es-PY',UY:'es-UY',ME:'sr-ME',CL:'es-CL',AR:'es-AR',CA:'en-CA',ID:'id-ID'};
     const primary=preferredLanguage || (country==='US'?'en-US':String(data.languages??'').split(',')[0].trim() || defaults[country]);
     if(!primary)throw Error('Identidade regional: informe o idioma de conteúdo para esse país.');
     const canonical=new Intl.Locale(primary);
