@@ -14,7 +14,7 @@ import { log } from './log';
 import { ProxyManager, endpointOf } from './proxy-manager';
 import { promptCredentials, seal, unseal } from './proxy-credentials';
 import { IdentityManager } from './identity-manager';
-import {applyCatalogWindow,applyPoolHardware} from '../shared/fingerprint-pool';
+import {applyCatalogWindow,applyPoolHardware,type CatalogChoice} from '../shared/fingerprint-pool';
 import {applyNormalCatalogGraphics} from '../shared/normal-catalog-graphics';
 import { assertRouteCompatible, validateIdentity } from '../shared/identity';
 
@@ -204,24 +204,41 @@ export class ProfileManager {
     return id;
   }
 
-  /** Explicit CSV re-import: only fingerprint reference/identity, no session reset. */
-  async assignImportedCatalog(input:unknown,fingerprintId:string){
+  /** Replace a closed profile's catalog entry without resetting cookies,
+   * userData, proxy, groups, storage or sessions. Returns the saved ID. */
+  async replaceCatalog(input:unknown,choice:CatalogChoice):Promise<string>{
     const profile=this.available(input);
     if(profile.engine!=='privacy160')throw Error('Perfil precisa utilizar Chromium 160.');
     if(this.external.active(profile.id)||this.windows.has(profile.id)||this.inspectors.has(profile.id))
       throw Error('Feche o perfil e o Inspector antes de alterar seu fingerprint.');
-    const [receipt]=await (await import('./catalog-session')).reserveReferences('primary',{mode:'manual',id:fingerprintId},1,this.store.workspace);
+    const [receipt]=await (await import('./catalog-session')).reserveReferences('primary',choice,1,this.store.workspace);
     if(!receipt)throw Error('Fingerprint indisponível no catálogo ativo.');
-    let identity=this.store.identity(profile.id).requested;
-    identity=receipt.hardware?applyPoolHardware(identity,receipt.hardware,receipt.native)
-      :applyCatalogWindow(identity,receipt.windowSize);
-    if(receipt.hardware&&identity.mode==='manual'&&!identity.display&&!identity.launchFlags?.length)
+    const original=this.store.identity(profile.id).requested;
+    const manual=original.mode==='manual'?original:undefined;
+    // Old catalog CPU/RAM, window size and graphics labels must not conflict
+    // with the new selected reference. Preserve unrelated privacy choices.
+    const baseline=validateIdentity({...original,mode:'manual',version:1,
+      languages:manual?.languages??[],referenceTimeZone:manual?.referenceTimeZone??null,
+      webRTC:manual?.webRTC??'inherit',
+      hardware:undefined,display:undefined,graphics:undefined,
+      graphicsPreset:undefined,localWebgl:undefined,
+      maskWebgl:undefined,webglLabels:undefined,nativeWebglInfo:undefined
+    });
+    let identity=receipt.hardware?applyPoolHardware(baseline,receipt.hardware,receipt.native)
+      :applyCatalogWindow(baseline,receipt.windowSize);
+    if(receipt.hardware && identity.mode==='manual' && !identity.display && !identity.launchFlags?.length)
       identity=applyCatalogWindow(identity,receipt.windowSize);
     if(receipt.trial)identity=applyNormalCatalogGraphics(identity,receipt.graphics);
     this.store.replaceImportedCatalog(profile.id,receipt,identity);
     this.changed();
+    return receipt.id;
   }
 
+  /** Existing CSV importer delegates to the same safe replacement path. */
+  async assignImportedCatalog(input:unknown,fingerprintId:string){
+    await this.replaceCatalog(input,{mode:'manual',id:fingerprintId});
+  }
+  /* legacy-implementation-removed */
   async setProxy(input: unknown, endpoint: unknown, auth: ProxyAuth, parent: BrowserWindow) {
     const { id } = this.available(input);
     if (this.external.active(id) || this.windows.has(id)) throw new Error('Feche o perfil para alterar o proxy.');
