@@ -35,9 +35,15 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
     if(err instanceof Error && err.message.startsWith('Identidade regional:'))throw err;
     if(err instanceof Error && Object.values(proxyErrors).includes(err.message))throw Error('Identidade regional: '+err.message);
     const code=(err as NodeJS.ErrnoException)?.code;
-    if(code && /CERT|ISSUER|SELF_SIGNED|VERIFY_LEAF/.test(code))
-      throw Error('Identidade regional: o certificado HTTPS do observador não é válido para esta conexão.');
-    throw Error('Identidade regional: a rota não confirmou os dados do observador HTTPS.');
+    // A certificate failure is not an IP/locale failure. Keep TLS verification
+    // enabled; never fall back to direct traffic for a proxied profile.
+    if(code && /CERT|ISSUER|SELF_SIGNED|VERIFY_LEAF|ALTNAME|UNABLE_TO_VERIFY|CERT_HAS_EXPIRED/.test(code))
+      throw Error('Identidade regional: certificado HTTPS inválido ao consultar '+url.hostname+' pelo proxy ('+code+'). Confira data/hora do Windows, certificado do serviço e inspeção TLS da rota.');
+    if(code==='ETIMEDOUT'||code==='ABORT_ERR'||code==='ECONNRESET')
+      throw Error('Identidade regional: tempo esgotado ou conexão interrompida ao consultar '+url.hostname+' pelo proxy ('+code+').');
+    if(code==='ENOTFOUND'||code==='EAI_AGAIN')
+      throw Error('Identidade regional: o nome do observador '+url.hostname+' não foi resolvido ('+code+').');
+    throw Error('Identidade regional: o observador HTTPS não confirmou a rota'+(code?' ('+code+')':'')+'.');
   }
 }
 
