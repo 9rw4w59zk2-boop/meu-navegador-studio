@@ -483,8 +483,31 @@ export class ExternalEngine {
         endpoint:'https://ipwho.is/',zone:true,
         location:!!manual?.ipRegion?.location,proxyLocale:true as const,requireProxy:true as const
       };
-      const result=await normalRegion(policy,undefined,endpointOf(proxy.endpoint),
-        proxy.secret?await unseal(proxy.secret):undefined,manual?.dns);
+      // Keep the same authenticated proxy for both independent observers.
+      // A temporary outage of ipwho.is must not force users to click Abrir
+      // repeatedly. Never bypass the proxy or disable certificate validation.
+      const proxyEndpoint=endpointOf(proxy.endpoint);
+      const credentials=proxy.secret?await unseal(proxy.secret):undefined;
+      let selectedPolicy=policy;
+      let result:Awaited<ReturnType<typeof normalRegion>>;
+      try{
+        result=await normalRegion(policy,undefined,proxyEndpoint,credentials,manual?.dns);
+      }catch(primaryError){
+        // ipapi.co supplies IP/country/IANA timezone and language but does not
+        // supply an accuracy radius; don't claim location-policy compliance
+        // from an insufficient secondary response.
+        if(policy.location)throw primaryError;
+        const detail=primaryError instanceof Error?primaryError.message:'';
+        if(/certificado|certificate|autentica|inválid/i.test(detail))throw primaryError;
+        const backupPolicy={...policy,endpoint:'https://ipapi.co/json/'};
+        try{
+          result=await normalRegion(backupPolicy,undefined,proxyEndpoint,credentials,manual?.dns);
+          selectedPolicy=backupPolicy;
+        }catch(backupError){
+          const second=backupError instanceof Error?backupError.message:'falha desconhecida';
+          throw Error('Identidade regional: os dois observadores HTTPS falharam pelo proxy. Principal: '+detail+'; reserva: '+second);
+        }
+      }
       if(!result.zone || !result.locale || !result.country)
         throw Error('Identidade regional: o proxy não confirmou idioma, país e fuso. A abertura foi cancelada.');
       const base:Extract<IdentitySettings,{mode:'manual'}>=manual??{
@@ -493,9 +516,9 @@ export class ExternalEngine {
       const effective:IdentitySettings={...base,
         // Discard a UI locale from a different imported region at launch only.
         uiLanguage:undefined,languages:[result.locale],referenceTimeZone:result.zone,
-        ipRegion:{...policy,zone:false}
+        ipRegion:{...selectedPolicy,zone:false}
       };
-      return {effective,region:result,observer:policy.endpoint};
+      return {effective,region:result,observer:selectedPolicy.endpoint};
     }
     if(manual?.ipRegion){
       const policy=manual.ipRegion;
