@@ -13,6 +13,21 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
   if(policy.requireProxy&&!endpoint)throw Error('Identidade regional: o proxy obrigatório está indisponível.');
   const url=new URL(policy.endpoint);
   if(url.protocol!=='https:' || url.username || url.password)throw Error('Identidade regional: observador HTTPS inválido.');
+  // A single HTTPS observer request can fail transiently through rotating
+  // proxy endpoints. Retry ONLY this idempotent GET, with a new tunnel/TLS
+  // handshake each time. Never retry certificate/authentication failures,
+  // bypass the proxy, or change the profile's stored identity.
+  const retryable=(err:unknown)=>{
+    if(!(err instanceof Error))return false;
+    if(err.message===proxyErrors.auth||err.message===proxyErrors.cert)return false;
+    if(/certificado|certificate|HTTP 200|resposta excessiva|inválid|autentica/i.test(err.message))return false;
+    const code=(err as NodeJS.ErrnoException).code??'';
+    if(/CERT|ISSUER|SELF_SIGNED|VERIFY_LEAF|ALTNAME|UNABLE_TO_VERIFY/i.test(code))return false;
+    return err.message===proxyErrors.connection || err.message===proxyErrors.timeout ||
+      /ECONNRESET|ETIMEDOUT|EPIPE|ECONNREFUSED|ENOTFOUND|EAI_AGAIN|ABORT_ERR|UND_ERR_SOCKET/.test(code);
+  };
+  let lastError:unknown;
+  for(let attempt=1;attempt<=3;attempt++){
   try{
     const raw=await withRoute(url,endpoint,credentials,dns,(agent,ca,signal)=>new Promise<string>((resolve,reject)=>{
       const req=https.get(url,{agent,ca,signal,headers:{Accept:'application/json'}},response=>{
@@ -32,6 +47,17 @@ export async function normalRegion(policy:IpRegionPolicy,language:string|undefin
     }));
     return parseIpRegion(raw,policy,language);
   }catch(err){
+    lastError=err;
+    if(attempt<3 && retryable(err)){
+      // Fresh socket and fresh upstream tunnel on next attempt.
+      await new Promise(resolve=>setTimeout(resolve,attempt*450));
+      continue;
+    }
+    break;
+  }
+  }
+  {
+    const err=lastError;
     if(err instanceof Error && err.message.startsWith('Identidade regional:'))throw err;
     if(err instanceof Error && Object.values(proxyErrors).includes(err.message))throw Error('Identidade regional: '+err.message);
     const code=(err as NodeJS.ErrnoException)?.code;
