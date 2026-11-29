@@ -293,6 +293,11 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [loaded,setLoaded]=useState(false);
   const [search,setSearch]=useState('');
   const [group,setGroup]=useState<string|null>(null);
+  useEffect(()=>{
+    const handle=(event:Event)=>{setGroup((event as CustomEvent<string|null>).detail??null);setSection('Perfis');setPage(0);};
+    window.addEventListener('studio-normal-group-select',handle);
+    return()=>window.removeEventListener('studio-normal-group-select',handle);
+  },[setSection]);
   const [normalView,setNormalView]=useState<'table'|'cards'>(()=>{
     try{return localStorage.getItem('studio-normal-view-v1')==='cards'?'cards':'table';}catch{return 'table';}
   });
@@ -450,9 +455,10 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     {diagnostic?.open&&<button type="button" className="secondary" disabled={diagnosticBusy} onClick={()=>void act(diagnostic.id,()=>api.close(diagnostic.id))}>Fechar perfil</button>}</div></div>;
   return <>
     <section className="profiles" data-section={section}>{section==='Perfis' ? <h1 className="catalog-accessible-title">Perfis de navegação</h1> : <div className="catalog-overview"><h1>{section}</h1></div>}<header className="catalog-head">
-      {section==='Perfis' ? <nav className="group-tabs" aria-label="Filtros por grupo"><button aria-pressed={activeGroup===null} onClick={()=>filter(null)}>Todos os perfis</button>
-    <button onClick={()=>setSection('Grupos')}>Meus grupos</button>
-        {groupNames.map(g=><button key={g} aria-pressed={activeGroup===g} onClick={()=>filter(g)}>{g||'Sem grupo'}</button>)}</nav> : <p className="section-nav-note">{section==='Grupos'?'Organize os perfis por projeto.':section==='Biblioteca de proxies'?'Endereços e rotas dos seus perfis.':section==='Extensões'?'Acesso às extensões de cada perfil.':'Preferências e recuperação da central.'}</p>}
+      {section==='Perfis' ? <nav className="group-tabs" aria-label="Filtros de perfis"><button aria-pressed={group===null} onClick={()=>filter(null)}>Todos</button>
+    <button type="button" onClick={()=>setSection('Grupos')}>Grupos</button>
+    <button aria-pressed={group===''} onClick={()=>filter('')}>Sem grupo</button>
+    {group!==null&&group!==''&&<span className="normal-active-group">Grupo: {group}</span>}</nav> : <p className="section-nav-note">{section==='Grupos'?'Organize os perfis por projeto.':section==='Biblioteca de proxies'?'Endereços e rotas dos seus perfis.':section==='Extensões'?'Acesso às extensões de cada perfil.':'Preferências e recuperação da central.'}</p>}
       {section==='Perfis' && <div className="profile-import-actions">
         <button type="button" className="secondary" disabled={!runtime||importing}
           onClick={async()=>{
@@ -496,7 +502,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     <label className="favorites-first"><input type="checkbox" checked={preferences.favoritesFirst} onChange={e=>{setPreferences(p=>({...p,favoritesFirst:e.target.checked}));setPage(0);}}/> Favoritos primeiro</label>
     <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button></div></div></details></div>
     {preferencesError&&<p role="status">Preferências não puderam ser salvas neste ambiente. As mudanças valem apenas nesta sessão.</p>}
-    <div className="profile-bulk-toolbar">
+    <details className="normal-bulk-details" open={selectedProfiles.length>0}><summary>Ações em lote <strong>{selectedProfiles.length} selecionado(s)</strong></summary><div className="profile-bulk-toolbar">
       <label className="profile-bulk-check"><input type="checkbox" checked={pageSelected} onChange={e=>togglePage(e.target.checked)}/> Selecionar página</label>
       <button type="button" className="secondary" disabled={!result.length} onClick={selectFiltered}>Selecionar todos os filtrados ({result.length})</button>
       <span className="profile-bulk-count">{selectedProfiles.length} selecionado(s)</span>
@@ -516,8 +522,8 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
         }}>{assigningMissing?'Atribuindo…':'Atribuir fingerprints pendentes'}</button>
       <button type="button" className="secondary" disabled={!selectedProfiles.length} onClick={()=>setSelectedIds(new Set())}>Limpar seleção</button>
       <button type="button" className="profile-bulk-danger" disabled={!selectedProfiles.length||deleting} onClick={()=>setDeleteTargets(selectedProfiles.map(p=>p.id))}>Excluir selecionados</button>
-    </div>
-    <div className="registry profile-scroll-registry" data-view={normalView} aria-label="Lista de perfis com rolagem vertical"><table><thead><tr><th scope="col">Selecionar</th>{['Nome','Proxy','Grupo','Tags','Status','Versão do navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+    </div></details>
+    <div className="registry profile-scroll-registry" data-view={normalView} aria-label="Lista de perfis com rolagem vertical"><table><thead><tr><th scope="col">Selecionar</th>{['Nome','Proxy','Grupo','Tags','Status','Navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{pageProfiles.map(p=>{
       const disabled=busy.has(p.id) || p.state==='starting' || p.state==='closing';
       const unavailable=p.engine!=='privacy160' || !runtime?.privacy160;
@@ -545,9 +551,12 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
         <td><span className="profile-browser-version" title={p.engine==='privacy160'?'Chromium '+(p.engineVersion??runtime?.privacy160??'160'):'Electron · arquivado'}>{p.engine==='privacy160'?'160':'Electron'}</span></td>
         <td><time dateTime={new Date(p.updated).toISOString()} title={new Date(p.updated).toLocaleString('pt-BR')}>{new Date(p.updated).toLocaleDateString('pt-BR',{day:'2-digit',month:'short'})}</time></td>
         <td><div className="row-actions"><button className={p.open?'profile-close-action':'profile-open-action'} disabled={disabled || (!p.open && unavailable)} onClick={()=>act(p.id,()=>p.open ? api.close(p.id) : api.openNormal(p.id))}>{p.open ? 'Fechar' : 'Abrir'}</button>
-        <button className="tool" disabled={disabled} title="Editar" aria-label="Editar" onClick={()=>edit(p.id)}><ActionIcon name="edit"/></button>
-        <button className="tool" disabled={disabled || p.engine!=='privacy160'} title="Duplicar" aria-label="Duplicar" onClick={()=>act(p.id,async()=>{await api.duplicate(p.id);setNotice('Perfil duplicado.');})}><ActionIcon name="copy"/></button>
-        <button className="tool danger" disabled={disabled || p.open} title="Excluir" aria-label="Excluir" onClick={()=>setDeleteTargets([p.id])}><ActionIcon name="remove"/></button></div></td></tr>;
+        <details className="normal-row-menu"><summary aria-label={'Ações de '+p.name} title="Mais ações">⋮</summary><div className="normal-row-popover">
+          <button type="button" disabled={disabled} onClick={()=>edit(p.id)}>Editar perfil</button>
+          <button type="button" disabled={disabled} onClick={()=>openMoveDialog([p.id])}>Mover para grupo</button>
+          <button type="button" disabled={disabled || p.engine!=='privacy160'} onClick={()=>act(p.id,async()=>{await api.duplicate(p.id);setNotice('Perfil duplicado.');})}>Duplicar</button>
+          <button type="button" className="danger" disabled={disabled||p.open} onClick={()=>setDeleteTargets([p.id])}>Excluir</button>
+        </div></details></div></td></tr>;
     })}</tbody></table>{!result.length && <div className="empty"><div className="empty-art" aria-hidden="true"><div/><i>+</i></div><h2>{!loaded?(error?'Catálogo indisponível':'Carregando perfis…'):profiles.length?'Nenhum perfil encontrado':'Nenhum perfil de navegador ainda'}</h2>
     <p>{profiles.length?'Revise a busca e os filtros selecionados.':'Crie seu primeiro perfil para navegar com sessões independentes, proxy e preferências personalizadas.'}</p>
     {loaded && !!profiles.length && <button type="button" className="secondary" onClick={resetFilters}>Limpar filtros</button>}{loaded && !profiles.length && <><button className="primary-action" disabled={!runtime} onClick={()=>edit(null)}>+ Criar primeiro perfil</button><div className="empty-features"><span><TabIcon tab="Geral"/>Perfis separados</span><span><TabIcon tab="Proxy"/>Suporte a proxies</span><span><TabIcon tab="Privacidade e Rede"/>Controles de privacidade</span></div></>}</div>}</div></div>
