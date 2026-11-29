@@ -49,6 +49,7 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
   }
   const [catalog,setCatalog]=useState<import('../shared/fingerprint-pool').CatalogChoice>();
   const [manualFields,setManualFields]=useState<import('../shared/fingerprint-pool').ManualFieldPlan>();
+  const [chosenFingerprint,setChosenFingerprint]=useState<string|undefined>(profile?.catalogReference);
   const [form, setForm] = useState<Settings>(profile ?? {...blank,engine:'privacy160'});
   const identityDraft=useRef<{read():IdentitySettings}>(null);
   const electronIdentityDraft=useRef<{read():IdentitySettings}>(null);
@@ -158,8 +159,21 @@ function Editor({ profile, initial, runtime, groups, done,openCreated }: { profi
           : <option value="privacy160">Chromium 160.0.8176.0</option>}
       </select></label>
       {!profile && runtime && !runtime.privacy160 && <small>Instale o Chromium 160 em Configurações antes de abrir o perfil.</small>}
-      {!profile&&external&&<FingerprintCatalog engine="primary" choice={catalog} individual onChange={(choice,plan)=>{setCatalog(choice);setManualFields(plan);invalidateReadiness();}}/>}
-      {profile?.catalogReference&&<small>Referência salva · {profile.catalogReference}</small>}
+      {external&&<FingerprintCatalog engine="primary" choice={catalog} individual onChange={(choice,plan)=>{setCatalog(choice);setManualFields(plan);invalidateReadiness();}}/>}
+      {profile&&external&&<div className="fingerprint-existing-edit" role="group" aria-label="Fingerprint salvo do perfil">
+        <small>Fingerprint atribuído: <strong>{chosenFingerprint??'Nenhum'}</strong></small>
+        <small>É possível substituir a referência do catálogo sem apagar cookies, sessões nem proxy. Feche o navegador antes de aplicar.</small>
+        <button type="button" className="secondary" disabled={saving||profile.open||!catalog||(catalog.mode==='manual'&&(!catalog.id||!!manualFields?.issues.length))}
+          onClick={async()=>{
+            setSaving(true);setError('');
+            try{
+              const id=await window.desktop.profiles.replaceCatalog(profile.id,catalog!);
+              setChosenFingerprint(id);setCatalog(undefined);setManualFields(undefined);
+              setSavedMessage('Fingerprint '+id+' salvo. Reabra o perfil para usar a nova referência.');
+            }catch(err){setError(message(err));}finally{setSaving(false);}
+          }}>Aplicar novo fingerprint</button>
+        {profile.open&&<small>Feche o perfil e o Inspector antes de mudar o fingerprint.</small>}
+      </div>}
       {profile && <small>O motor é definido na criação do perfil.</small>}
       {!profile && <small className="engine-note" role="note">Para instalar outra versão, escolha um pacote instalável.</small>}
       <label className="wide-field">Site inicial (opcional)<input type="text" inputMode="url" placeholder="exemplo.com" value={form.home}
@@ -429,7 +443,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
       return <tr key={p.id} aria-label={p.name} className={[selectedIds.has(p.id)?'profile-row-selected':'',p.open?'profile-row-open':''].filter(Boolean).join(' ')}>
          <td><input type="checkbox" aria-label={'Selecionar '+p.name} checked={selectedIds.has(p.id)} onChange={e=>toggleSelected(p.id,e.target.checked)}/></td>
         <th scope="row"><div className="profile-name"><button type="button" className="favorite-star" aria-label={favoriteIds.has(p.id)?`Retirar ${p.name} dos favoritos`:`Adicionar ${p.name} aos favoritos`} aria-pressed={favoriteIds.has(p.id)} title={favoriteIds.has(p.id)?'Retirar dos favoritos':'Adicionar aos favoritos'} onClick={()=>setPreferences(pref=>toggleFavorite(pref,p.id))}>{favoriteIds.has(p.id)?'★':'☆'}</button><i aria-hidden="true">{p.name.charAt(0).toUpperCase()}</i><div><strong>{p.name}</strong>
-        <button className="identity-link" disabled={disabled} aria-label="Identidade" onClick={()=>edit(p.id,p.engine==='privacy160'?'Hardware e Fingerprint':'Navegador')}>{p.observation?'Identidade medida':'Identidade pendente'}</button></div></div>{p.problem && <small className="danger">{p.problem}</small>}</th>
+        <button className="identity-link" disabled={disabled} aria-label="Identidade" onClick={()=>edit(p.id,p.engine==='privacy160'?'Hardware e Fingerprint':'Navegador')}>{p.observation?'Identidade medida':p.catalogReference?'Fingerprint atribuído':'Identidade pendente'}</button>{p.catalogReference&&<small className="profile-catalog-reference" title={'Registro do catálogo: '+p.catalogReference}>ID {p.catalogReference}</small>}</div></div>{p.problem && <small className="danger">{p.problem}</small>}</th>
         <td><div className="profile-proxy-display">
           <div className="profile-proxy-status-line">
             {p.proxy&&<button type="button" className={'profile-proxy-health '+(p.proxy.health??'untested')}
