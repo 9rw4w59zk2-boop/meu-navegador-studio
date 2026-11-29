@@ -238,7 +238,29 @@ export class ProfileManager {
   async assignImportedCatalog(input:unknown,fingerprintId:string){
     await this.replaceCatalog(input,{mode:'manual',id:fingerprintId});
   }
-  /* legacy-implementation-removed */
+  /** Assign unique IDs to existing, closed profiles that still have no
+   * catalog receipt. Never replace an already assigned fingerprint. */
+  async assignMissingCatalog(input:unknown):Promise<{assigned:number;failed:string[]}>{
+    if(!Array.isArray(input)||input.length<1||input.length>100||!input.every(id=>typeof id==='string')||
+      new Set(input).size!==input.length)throw Error('Selecione de 1 a 100 perfis distintos.');
+    const candidates=input.map(id=>this.available(id)).filter(profile=>
+      profile.engine==='privacy160' && !this.store.list().some(p=>p.id===profile.id&&!!p.catalogReference));
+    if(!candidates.length)return {assigned:0,failed:[]};
+    if(candidates.some(profile=>this.external.active(profile.id)||this.windows.has(profile.id)||this.inspectors.has(profile.id)))
+      throw Error('Feche os perfis selecionados e o Inspector antes de atribuir fingerprints.');
+    const pool=await (await import('./catalog-session')).checkCatalog('primary',this.store.workspace);
+    const inUse=new Set(this.store.list().map(profile=>profile.catalogReference).filter(Boolean));
+    const choices=pool.eligible.filter(entry=>!inUse.has(entry.id)&&
+      (!pool.supportsIndividualHardware||!!(entry.manual.limits&&entry.hardware)));
+    if(choices.length<candidates.length)throw Error('O catálogo não possui IDs compatíveis suficientes para os perfis selecionados.');
+    let assigned=0;const failed:string[]=[];
+    for(let i=0;i<candidates.length;i++){
+      try{await this.replaceCatalog(candidates[i].id,{mode:'manual',id:choices[i].id});assigned++;}
+      catch{failed.push(candidates[i].name);}
+    }
+    return {assigned,failed};
+  }
+
   async setProxy(input: unknown, endpoint: unknown, auth: ProxyAuth, parent: BrowserWindow) {
     const { id } = this.available(input);
     if (this.external.active(id) || this.windows.has(id)) throw new Error('Feche o perfil para alterar o proxy.');
