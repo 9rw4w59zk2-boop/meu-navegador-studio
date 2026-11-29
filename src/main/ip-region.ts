@@ -32,7 +32,7 @@ export function parseIpRegion(raw:string,policy:IpRegionPolicy,preferredLanguage
     const observerLanguage=String(data.languages??'').split(',')[0].trim();
     let reported:string|undefined;
     if(observerLanguage){
-      try{reported=new Intl.Locale(observerLanguage).toString();}
+      try{const detected=new Intl.Locale(observerLanguage).toString();if(Intl.DateTimeFormat.supportedLocalesOf(detected).length)reported=detected;}
       catch{/* Human-readable labels from providers are not BCP-47 locales. */}
     }
     const extraDefaults:Record<string,string>={
