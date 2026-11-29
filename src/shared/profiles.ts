@@ -59,6 +59,7 @@ export interface ProfilesAPI {
   getIdentity(id: string): Promise<IdentitySettings>;
   setIdentity(id: string, settings: IdentitySettings): Promise<void>;
   replaceCatalog(id:string,choice:import('./fingerprint-pool').CatalogChoice):Promise<string>;
+  assignMissingCatalog(ids:string[]):Promise<{assigned:number;failed:string[]}>;
   inspect(id: string): Promise<void>;
   revealProxyCredentials(id:string):Promise<{username:string;password:string}|null>;
   setProxy(id: string, proxy: ProxyEndpoint | null, credentials: ProxyAuth): Promise<boolean>;
