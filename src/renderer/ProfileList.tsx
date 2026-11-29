@@ -293,6 +293,9 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [loaded,setLoaded]=useState(false);
   const [search,setSearch]=useState('');
   const [group,setGroup]=useState<string|null>(null);
+  const [normalView,setNormalView]=useState<'table'|'cards'>(()=>{
+    try{return localStorage.getItem('studio-normal-view-v1')==='cards'?'cards':'table';}catch{return 'table';}
+  });
   const [diagnosticProfile,setDiagnosticProfile]=useState('');
   const [extensionSearch,setExtensionSearch]=useState('');
   const [stateFilter,setStateFilter]=useState<StatusFilter>('');
@@ -321,6 +324,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
   const [shownProxies,setShownProxies]=useState<Record<string,{username:string;password:string}>>({});
   const [revealingProxy,setRevealingProxy]=useState<string|null>(null);
   const api=window.desktop.profiles;
+  useEffect(()=>{try{localStorage.setItem('studio-normal-view-v1',normalView);}catch{}},[normalView]);
   useEffect(()=>{try{localStorage.setItem(workspacePreferenceKey,JSON.stringify(preferences));setPreferencesError(false);}catch{setPreferencesError(true);}},[preferences]);
   useEffect(()=>{const handle=(event:KeyboardEvent)=>{
     if(!active||editor||event.repeat||event.altKey||!(event.ctrlKey||event.metaKey)||event.shiftKey||event.defaultPrevented)return;
@@ -480,6 +484,10 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
     {section==='Extensões' && <div className="utility-pane"><ExtensionReviewPanel/><h2>Extensões por perfil Chromium 160</h2><p>Selecione um perfil para administrar suas extensões e cookies. Nenhum perfil será aberto por esta lista.</p><label>Buscar perfil<input type="search" placeholder="Nome ou grupo" value={extensionSearch} onChange={e=>setExtensionSearch(e.target.value)}/></label><div className="tile-list">{visibleExtensionProfiles.map(p=><button key={p.id} onClick={()=>edit(p.id,'Extensões e Cookies')}><TabIcon tab="Extensões e Cookies"/><strong>{p.name}</strong><small>{p.group||'Sem grupo'} · {p.open?'Aberto':'Gerenciar'}</small></button>)}</div>{!extensionProfiles.length && <p>Crie um perfil Chromium 160 para gerenciar suas extensões.</p>}{extensionProfiles.length>0&&!visibleExtensionProfiles.length&&<p>Nenhum perfil corresponde à busca.</p>}</div>}
     {section==='Perfis' && <>
     <div className="catalog"><div className="filters"><label className="search-box"><i aria-hidden="true"/><input ref={searchRef} aria-label="Pesquisar perfis" title="Atalho: Ctrl+K" type="search" placeholder="Buscar perfis…" value={search} onChange={e=>{setSearch(e.target.value);setPage(0);}}/></label>
+    <div className="normal-view-switch" role="group" aria-label="Visualização dos perfis">
+      <button type="button" aria-pressed={normalView==='table'} title="Visualizar em tabela" onClick={()=>setNormalView('table')}>☷ <span>Lista</span></button>
+      <button type="button" aria-pressed={normalView==='cards'} title="Visualizar em cartões" onClick={()=>setNormalView('cards')}>▦ <span>Cartões</span></button>
+    </div>
     <details className="filter-menu"><summary><ActionIcon name="filter"/> Filtros e visualização <span aria-hidden="true">⌄</span></summary><div className="filter-popover"><label className="filter-control"><ActionIcon name="filter"/><select aria-label="Filtrar por status" value={stateFilter} onChange={e=>{setStateFilter(e.target.value as StatusFilter);setPage(0);}}><option value="">Todos os status</option>{Object.entries({open:'Abertos',closed:'Fechados',starting:'Iniciando',closing:'Encerrando',error:'Com erro'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <label className="filter-control"><ActionIcon name="sort"/><select aria-label="Ordenar perfis" value={preferences.order} onChange={e=>{setPreferences(p=>({...p,order:e.target.value as ProfileOrder}));setPage(0);}}><option value="name">Nome (A–Z)</option><option value="group">Grupo (A–Z)</option><option value="created">Mais recentes</option><option value="updated">Última edição</option></select></label>
     <div className="workspace-view-tools"><button type="button" className="view-favorite" aria-pressed={favoritesOnly} onClick={()=>{setFavoritesOnly(v=>!v);setPage(0);}}><span aria-hidden="true">★</span> Favoritos ({favoriteCount})</button>
@@ -509,7 +517,7 @@ export function ProfileList({runtime,children,section,setSection,active=true}: {
       <button type="button" className="secondary" disabled={!selectedProfiles.length} onClick={()=>setSelectedIds(new Set())}>Limpar seleção</button>
       <button type="button" className="profile-bulk-danger" disabled={!selectedProfiles.length||deleting} onClick={()=>setDeleteTargets(selectedProfiles.map(p=>p.id))}>Excluir selecionados</button>
     </div>
-    <div className="registry profile-scroll-registry" aria-label="Lista de perfis com rolagem vertical"><table><thead><tr><th scope="col">Selecionar</th>{['Nome','Proxy','Grupo','Tags','Status','Versão do navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
+    <div className="registry profile-scroll-registry" data-view={normalView} aria-label="Lista de perfis com rolagem vertical"><table><thead><tr><th scope="col">Selecionar</th>{['Nome','Proxy','Grupo','Tags','Status','Versão do navegador','Última edição','Ações'].map(h=><th key={h} scope="col">{h}</th>)}</tr></thead>
     <tbody>{pageProfiles.map(p=>{
       const disabled=busy.has(p.id) || p.state==='starting' || p.state==='closing';
       const unavailable=p.engine!=='privacy160' || !runtime?.privacy160;
