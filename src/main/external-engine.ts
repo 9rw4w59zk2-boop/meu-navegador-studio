@@ -498,7 +498,7 @@ export class ExternalEngine {
         // from an insufficient secondary response.
         if(policy.location)throw primaryError;
         const detail=primaryError instanceof Error?primaryError.message:'';
-        if(/certificado|certificate|autentica|inválid/i.test(detail))throw primaryError;
+        if(/certificado|certificate|autentic|autenticaç|recusada pelo proxy|inválid|sem confiança/i.test(detail))throw primaryError;
         const backupPolicy={...policy,endpoint:'https://ipapi.co/json/'};
         try{
           result=await normalRegion(backupPolicy,undefined,proxyEndpoint,credentials,manual?.dns);
