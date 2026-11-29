@@ -404,3 +404,35 @@
 .workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody td:nth-child(9) .row-actions{justify-content:flex-end!important;padding-right:6px!important}
 .workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody tr{height:50px!important;max-height:50px!important}
 .workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry tbody :is(th,td){font-size:13px!important}
+
+
+/* NORMAL: one vertical scroll area only. The profile table owns the scroll;
+   app/page and intermediate Normal wrappers must not create nested bars. */
+html:has(.workspace .normal-surface:not([hidden])),
+body:has(.workspace .normal-surface:not([hidden])){
+  height:100%!important;min-height:0!important;overflow:hidden!important;
+}
+.workspace:has(.normal-surface:not([hidden])){
+  height:100vh!important;min-height:0!important;max-height:100vh!important;
+  overflow:hidden!important;
+}
+.workspace:has(.normal-surface:not([hidden]))>main{
+  height:calc(100vh - var(--strip))!important;
+  min-height:0!important;max-height:calc(100vh - var(--strip))!important;
+  overflow:hidden!important;overscroll-behavior:none!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface{
+  height:100%!important;min-height:0!important;max-height:100%!important;
+  overflow:hidden!important;overscroll-behavior:none!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .catalog{
+  min-height:0!important;overflow:visible!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry{
+  height:auto!important;max-height:calc(100vh - 265px)!important;
+  min-height:100px!important;overflow-y:auto!important;overflow-x:auto!important;
+  overscroll-behavior:contain!important;scrollbar-gutter:stable!important;
+}
+.workspace:has(.normal-surface:not([hidden])) .normal-surface .registry.profile-scroll-registry table{
+  overflow:visible!important;
+}
